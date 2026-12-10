@@ -19,6 +19,7 @@ import (
 	"github.com/go-mice/core/config"
 	"github.com/go-mice/core/module/lifecycle"
 	"github.com/go-mice/core/module/propertysource"
+	"github.com/go-mice/core/version"
 )
 
 func TestAddressInUseReportsRollbackFailure(t *testing.T) {
@@ -242,10 +243,11 @@ func TestCoreRuntimeInitializedAndShutdownOrder(t *testing.T) {
 	}
 	initCtx := initLogs[0].ContextMap()
 	for k, want := range map[string]string{
-		"app":       "order-demo",
-		"env":       "staging",
-		"version":   "2.3.4",
-		"log_level": "info",
+		"app":          "order-demo",
+		"env":          "staging",
+		"version":      "2.3.4",
+		"log_level":    "info",
+		"mice_version": version.Version,
 	} {
 		if initCtx[k] != want {
 			t.Errorf("core runtime initialized %s = %v, want %q", k, initCtx[k], want)
@@ -363,6 +365,9 @@ func TestContextStartedTimingLogsWithoutPerHookDuplicates(t *testing.T) {
 		t.Errorf("expected logger name 'runtime', got %q", startedLogs[0].LoggerName)
 	}
 	startedCtx := startedLogs[0].ContextMap()
+	if startedCtx["mice_version"] != version.Version {
+		t.Errorf("context started mice_version = %v, want %q", startedCtx["mice_version"], version.Version)
+	}
 	if _, ok := startedCtx["context_time"]; !ok {
 		t.Error("expected 'context_time' field in context started log")
 	}

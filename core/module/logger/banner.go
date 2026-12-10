@@ -4,17 +4,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/go-mice/core/config"
+	"github.com/go-mice/core/version"
 )
 
 const (
 	ansiMatrixGreen = "\x1b[1;32m"
 	ansiDim         = "\x1b[2m"
 	ansiReset       = "\x1b[0m"
-
-	bannerTitle = ":: go-mice v0.1.0-alpha ::"
 )
 
 type bannerLine struct {
@@ -85,10 +86,11 @@ func printBannerWithEnv(w io.Writer, cfg *config.AppConfig, profile string, isTT
 	}
 
 	metaText := "(" + strings.Join(meta, " | ") + ")"
-	maxMetaLen := 80 - (1 + len(bannerTitle) + 2)
-	if maxMetaLen > 3 && len(metaText) > maxMetaLen {
-		metaText = metaText[:maxMetaLen-3] + "..."
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		info = nil
 	}
+	bannerTitle := fmt.Sprintf(":: go %s :-: go-mice %s ::", buildGoVersion(info), version.Version)
 
 	b.WriteByte(' ')
 	if colorize {
@@ -107,4 +109,11 @@ func printBannerWithEnv(w io.Writer, cfg *config.AppConfig, profile string, isTT
 	b.WriteString("\n\n")
 
 	_, _ = fmt.Fprint(w, b.String())
+}
+
+func buildGoVersion(info *debug.BuildInfo) string {
+	if info != nil && info.GoVersion != "" {
+		return strings.TrimPrefix(info.GoVersion, "go")
+	}
+	return strings.TrimPrefix(runtime.Version(), "go")
 }

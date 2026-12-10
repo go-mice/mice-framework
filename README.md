@@ -6,7 +6,7 @@ Mice provides everything required beyond the Go programming language for creatin
 
 ## Documentation
 
-The Mice Framework maintains reference documentation in GitHub [wiki pages](https://github.com/spring-projects/spring-framework/wiki).
+The Mice Framework maintains reference documentation in GitHub [wiki pages](https://github.com/go-mice/mice-framework/wiki).
 
 ## Continuous Integration Builds
 

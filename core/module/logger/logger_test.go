@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/go-mice/core/config"
 	httpserver "github.com/go-mice/core/module/http/server"
+	frameworkversion "github.com/go-mice/core/version"
 )
 
 func boolPtr(v bool) *bool { return &v }
@@ -141,8 +144,22 @@ func TestConsoleColorOutputAndBannerStyling(t *testing.T) {
 		if strings.Contains(plain, "\x1b[") {
 			t.Fatalf("non-tty banner must not contain ANSI codes, got:\n%q", plain)
 		}
-		if !strings.Contains(colored, ansiMatrixGreen+":: go-mice v0.1.0-alpha ::"+ansiReset) {
+		info, ok := debug.ReadBuildInfo()
+		if !ok {
+			info = nil
+		}
+		version := runtime.Version()
+		if info != nil && info.GoVersion != "" {
+			version = info.GoVersion
+		}
+		version = strings.TrimPrefix(version, "go")
+		wantTitle := ":: go " + version + " :-: go-mice " + frameworkversion.Version + " ::"
+		if !strings.Contains(colored, ansiMatrixGreen+wantTitle+ansiReset) {
 			t.Fatalf("expected Matrix green version footer in colored banner, got:\n%q", colored)
+		}
+		wantFooter := " " + wantTitle + "  (app: color-test | env: dev | version: 1.0.0)"
+		if !strings.Contains(plain, wantFooter+"\n") {
+			t.Fatalf("expected full version footer %q, got:\n%q", wantFooter, plain)
 		}
 
 		coloredLines := strings.Split(strings.TrimSuffix(colored, "\n\n"), "\n")
@@ -218,6 +235,42 @@ func TestConsoleColorOutputAndBannerStyling(t *testing.T) {
 			t.Fatalf("expected no ANSI codes when NO_COLOR is set, got:\n%s", out)
 		}
 	})
+}
+
+func TestBannerUsesFrameworkVersion(t *testing.T) {
+	previous := frameworkversion.Version
+	frameworkversion.Version = "2.3.4-rc.1"
+	t.Cleanup(func() { frameworkversion.Version = previous })
+
+	cfg := &config.AppConfig{
+		Name:   "banner-test",
+		Log:    config.LogSettings{Format: "console"},
+		Banner: config.BannerSettings{Enabled: true},
+	}
+	var out bytes.Buffer
+	printBannerWithEnv(&out, cfg, "", func() bool { return false }, noEnv)
+	if !strings.Contains(out.String(), " :-: go-mice 2.3.4-rc.1 ::") {
+		t.Fatalf("framework version missing from banner: %s", out.String())
+	}
+}
+
+func TestBuildGoVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info *debug.BuildInfo
+		want string
+	}{
+		{"build info", &debug.BuildInfo{GoVersion: "go1.26.12"}, "1.26.12"},
+		{"without prefix", &debug.BuildInfo{GoVersion: "1.26.12"}, "1.26.12"},
+		{"missing build info", nil, strings.TrimPrefix(runtime.Version(), "go")},
+		{"empty build version", &debug.BuildInfo{}, strings.TrimPrefix(runtime.Version(), "go")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := buildGoVersion(tc.info); got != tc.want {
+				t.Errorf("buildGoVersion = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestConsoleColumnAlignmentWithAndWithoutColor(t *testing.T) {
