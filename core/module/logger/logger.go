@@ -14,7 +14,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"golang.org/x/term"
 
-	"github.com/go-mice/core/config"
+	"github.com/go-mice/mice-framework/core/config"
 )
 
 const defaultTimeLayout = "2006-01-02T15:04:05.000Z0700"

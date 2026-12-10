@@ -14,12 +14,12 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/logger"
-	restgin "github.com/go-mice/rest/gin"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
+	restgin "github.com/go-mice/mice-framework/rest/gin"
 )
 
 type testItemHandler struct {

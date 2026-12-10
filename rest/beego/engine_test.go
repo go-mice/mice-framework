@@ -7,7 +7,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/config"
+	"github.com/go-mice/mice-framework/core/config"
 )
 
 func TestEngineModeIsIsolated(t *testing.T) {

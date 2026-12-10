@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/go-mice/core/module/propertysource"
+	"github.com/go-mice/mice-framework/core/module/propertysource"
 )
 
 type Options struct {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
-	"github.com/go-mice/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/health"
 )
 
 type HealthChecker struct {

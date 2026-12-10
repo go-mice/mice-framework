@@ -3,7 +3,7 @@ package dbgorm
 import (
 	"gorm.io/gorm"
 
-	"github.com/go-mice/core"
+	"github.com/go-mice/mice-framework/core"
 )
 
 func Module() core.Option {

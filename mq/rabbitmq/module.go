@@ -1,8 +1,8 @@
 package mqrabbitmq
 
 import (
-	"github.com/go-mice/core"
-	mqcontracts "github.com/go-mice/core/module/mq"
+	"github.com/go-mice/mice-framework/core"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 )
 
 func Module() core.Option {

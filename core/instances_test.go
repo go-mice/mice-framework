@@ -8,9 +8,9 @@ import (
 
 	"go.uber.org/fx"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	mqcontracts "github.com/go-mice/core/module/mq"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 )
 
 type instanceConfig struct {

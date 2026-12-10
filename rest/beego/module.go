@@ -12,10 +12,10 @@ import (
 	"github.com/beego/beego/v2/server/web"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
 )
 
 func NewEngine(

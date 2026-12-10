@@ -3,7 +3,7 @@ package runtime
 import (
 	"context"
 
-	"github.com/go-mice/core"
+	"github.com/go-mice/mice-framework/core"
 )
 
 type healthChecker struct{}

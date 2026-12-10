@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/module/http/server/contracttest"
-	restgin "github.com/go-mice/rest/gin"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/module/http/server/contracttest"
+	restgin "github.com/go-mice/mice-framework/rest/gin"
 )
 
 func TestHTTPContract(t *testing.T) {

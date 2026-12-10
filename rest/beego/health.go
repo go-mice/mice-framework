@@ -7,8 +7,8 @@ import (
 	beecontext "github.com/beego/beego/v2/server/web/context"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/module/health"
-	httpserver "github.com/go-mice/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/health"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 )
 
 func registerHealthRoutes(reg *web.ControllerRegister, registryLog *zap.Logger, checks []health.HealthChecker) {

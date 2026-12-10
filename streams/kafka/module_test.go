@@ -10,11 +10,11 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	streamcontracts "github.com/go-mice/core/module/streams"
-	streamskafka "github.com/go-mice/streams/kafka"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
+	streamskafka "github.com/go-mice/mice-framework/streams/kafka"
 )
 
 type ordersConsumer struct{}

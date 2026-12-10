@@ -3,8 +3,8 @@ package restbeego_test
 import (
 	"testing"
 
-	"github.com/go-mice/core/module/http/server/contracttest"
-	restbeego "github.com/go-mice/rest/beego"
+	"github.com/go-mice/mice-framework/core/module/http/server/contracttest"
+	restbeego "github.com/go-mice/mice-framework/rest/beego"
 )
 
 func TestHTTPContract(t *testing.T) {

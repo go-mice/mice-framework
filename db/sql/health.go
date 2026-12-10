@@ -5,7 +5,7 @@ import (
 	stdsql "database/sql"
 	"fmt"
 
-	"github.com/go-mice/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/health"
 )
 
 type HealthChecker struct {

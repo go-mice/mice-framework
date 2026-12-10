@@ -17,14 +17,14 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/lifecycle"
-	"github.com/go-mice/core/module/logger"
-	mqcontracts "github.com/go-mice/core/module/mq"
-	"github.com/go-mice/core/module/propertysource"
-	streamcontracts "github.com/go-mice/core/module/streams"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
+	"github.com/go-mice/mice-framework/core/module/propertysource"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
 type Option struct {

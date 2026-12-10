@@ -9,7 +9,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/go-viper/mapstructure/v2"
 
-	"github.com/go-mice/core/config/internal/loader"
+	"github.com/go-mice/mice-framework/core/config/internal/loader"
 )
 
 // Bind decodes configuration under prefix (or root when prefix == "") into target

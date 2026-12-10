@@ -12,10 +12,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/kinesis"
 	"github.com/aws/aws-sdk-go-v2/service/kinesis/types"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	streamcontracts "github.com/go-mice/core/module/streams"
-	streamskinesis "github.com/go-mice/streams/kinesis"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
+	streamskinesis "github.com/go-mice/mice-framework/streams/kinesis"
 )
 
 type fakeKinesisAPI struct {

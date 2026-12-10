@@ -11,10 +11,10 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 	"gorm.io/gorm"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	dbgorm "github.com/go-mice/db/gorm"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	dbgorm "github.com/go-mice/mice-framework/db/gorm"
 )
 
 type sampleItem struct {

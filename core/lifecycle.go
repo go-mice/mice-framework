@@ -7,7 +7,7 @@ import (
 	"go.uber.org/fx"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
 )
 
 type fxLifecycleAdapter struct {

@@ -10,9 +10,9 @@ import (
 	"github.com/segmentio/kafka-go"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/module/lifecycle"
-	streamcontracts "github.com/go-mice/core/module/streams"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
 type Engine struct {

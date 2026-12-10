@@ -5,7 +5,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/module/logger"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 // Service contains the use case without depending on HTTP or framework contracts.

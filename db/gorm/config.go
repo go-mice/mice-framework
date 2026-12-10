@@ -3,7 +3,7 @@ package dbgorm
 import (
 	"time"
 
-	"github.com/go-mice/core/config"
+	"github.com/go-mice/mice-framework/core/config"
 )
 
 type Config struct {

@@ -14,9 +14,9 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/go-mice/core/config"
-	httpserver "github.com/go-mice/core/module/http/server"
-	frameworkversion "github.com/go-mice/core/version"
+	"github.com/go-mice/mice-framework/core/config"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	frameworkversion "github.com/go-mice/mice-framework/core/version"
 )
 
 func boolPtr(v bool) *bool { return &v }

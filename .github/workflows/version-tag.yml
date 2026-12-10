@@ -17,6 +17,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Create tag if missing
+      - name: Create release and module tags if missing
         shell: bash
         run: bash .github/scripts/version-tag.sh

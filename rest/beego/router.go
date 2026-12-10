@@ -9,8 +9,8 @@ import (
 	beecontext "github.com/beego/beego/v2/server/web/context"
 	"go.uber.org/zap"
 
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/logger"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type beegoContext struct {

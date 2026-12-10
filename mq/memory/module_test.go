@@ -9,10 +9,10 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	mqcontracts "github.com/go-mice/core/module/mq"
-	mqmemory "github.com/go-mice/mq/memory"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
+	mqmemory "github.com/go-mice/mice-framework/mq/memory"
 )
 
 type testQueueConsumer struct {

@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	httpserver "github.com/go-mice/core/module/http/server"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 )
 
 func TestTrustedProxies(t *testing.T) {

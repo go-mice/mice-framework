@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/module/health"
-	httpserver "github.com/go-mice/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/health"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 )
 
 func registerHealthRoutes(engine *gin.Engine, registryLog *zap.Logger, checks []health.HealthChecker) {

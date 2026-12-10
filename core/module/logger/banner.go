@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/version"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/version"
 )
 
 const (

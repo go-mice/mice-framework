@@ -5,9 +5,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
 )
 
 type GreetingConfig struct {

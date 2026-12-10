@@ -7,7 +7,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kinesis"
 
-	"github.com/go-mice/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/health"
 )
 
 type HealthChecker struct {

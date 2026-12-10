@@ -1,10 +1,10 @@
-module github.com/go-mice/examples/rest-gin
+module github.com/go-mice/mice-framework/examples/rest-gin
 
 go 1.26.12
 
 require (
-	github.com/go-mice/core v0.0.0
-	github.com/go-mice/rest/gin v0.0.0
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
+	github.com/go-mice/mice-framework/rest/gin v0.1.0-alpha.2
 	go.uber.org/zap v1.27.0
 )
 
@@ -52,6 +52,6 @@ require (
 )
 
 replace (
-	github.com/go-mice/core => ../../core
-	github.com/go-mice/rest/gin => ../../rest/gin
+	github.com/go-mice/mice-framework/core => ../../core
+	github.com/go-mice/mice-framework/rest/gin => ../../rest/gin
 )

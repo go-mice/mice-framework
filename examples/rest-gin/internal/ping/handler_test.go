@@ -7,9 +7,9 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core/config"
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/logger"
+	"github.com/go-mice/mice-framework/core/config"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type contextMethods interface{ httpserver.Context }

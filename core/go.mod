@@ -1,4 +1,4 @@
-module github.com/go-mice/core
+module github.com/go-mice/mice-framework/core
 
 go 1.26.12
 

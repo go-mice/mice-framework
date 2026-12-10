@@ -8,8 +8,8 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
 )
 
 func NewDB(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) (*stdsql.DB, error) {

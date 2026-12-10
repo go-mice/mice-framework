@@ -1,10 +1,10 @@
-module github.com/go-mice/examples/rest-beego
+module github.com/go-mice/mice-framework/examples/rest-beego
 
 go 1.26.12
 
 require (
-	github.com/go-mice/core v0.0.0
-	github.com/go-mice/rest/beego v0.0.0
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
+	github.com/go-mice/mice-framework/rest/beego v0.1.0-alpha.2
 )
 
 require (
@@ -47,6 +47,6 @@ require (
 )
 
 replace (
-	github.com/go-mice/core => ../../core
-	github.com/go-mice/rest/beego => ../../rest/beego
+	github.com/go-mice/mice-framework/core => ../../core
+	github.com/go-mice/mice-framework/rest/beego => ../../rest/beego
 )

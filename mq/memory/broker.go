@@ -12,9 +12,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/module/lifecycle"
-	mqcontracts "github.com/go-mice/core/module/mq"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 )
 
 type queueChannel struct {

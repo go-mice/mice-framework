@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/go-mice/core/config/internal/loader"
+	"github.com/go-mice/mice-framework/core/config/internal/loader"
 )
 
 // resolvedSettings must run while the loader mutex is held.

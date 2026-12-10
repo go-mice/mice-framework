@@ -14,10 +14,10 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	dbsql "github.com/go-mice/db/sql"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	dbsql "github.com/go-mice/mice-framework/db/sql"
 )
 
 type stubDriver struct {

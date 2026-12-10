@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/go-mice/core/config"
+	"github.com/go-mice/mice-framework/core/config"
 )
 
 type richSecretError struct{}

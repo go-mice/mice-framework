@@ -1,8 +1,8 @@
 package streamskinesis
 
 import (
-	"github.com/go-mice/core"
-	streamcontracts "github.com/go-mice/core/module/streams"
+	"github.com/go-mice/mice-framework/core"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
 func Module() core.Option {

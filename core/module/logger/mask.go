@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap/buffer"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/go-mice/core/config"
+	"github.com/go-mice/mice-framework/core/config"
 )
 
 const redacted = "[REDACTED]"

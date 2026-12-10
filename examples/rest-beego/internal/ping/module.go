@@ -5,9 +5,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core"
-	httpserver "github.com/go-mice/core/module/http/server"
-	"github.com/go-mice/core/module/logger"
+	"github.com/go-mice/mice-framework/core"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type PingHandler struct{ logger *zap.Logger }

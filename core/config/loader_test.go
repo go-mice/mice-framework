@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/propertysource"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/propertysource"
 )
 
 type stubPropertySource struct {

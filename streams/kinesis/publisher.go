@@ -7,7 +7,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kinesis"
 
-	streamcontracts "github.com/go-mice/core/module/streams"
+	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
 type Publisher struct {

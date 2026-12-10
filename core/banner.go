@@ -3,8 +3,8 @@ package core
 import (
 	"io"
 
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/logger"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 func ShouldPrintBanner(cfg *config.AppConfig) bool {

@@ -1,9 +1,9 @@
-module github.com/go-mice/mq/memory
+module github.com/go-mice/mice-framework/mq/memory
 
 go 1.26.12
 
 require (
-	github.com/go-mice/core v0.0.0
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
 	go.uber.org/zap v1.27.0
 )
 
@@ -34,4 +34,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/go-mice/core => ../../core
+replace github.com/go-mice/mice-framework/core => ../../core

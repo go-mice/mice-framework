@@ -11,11 +11,11 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/go-mice/core"
-	"github.com/go-mice/core/config"
-	"github.com/go-mice/core/module/health"
-	mqcontracts "github.com/go-mice/core/module/mq"
-	mqrabbitmq "github.com/go-mice/mq/rabbitmq"
+	"github.com/go-mice/mice-framework/core"
+	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/health"
+	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
+	mqrabbitmq "github.com/go-mice/mice-framework/mq/rabbitmq"
 )
 
 type stubAcknowledger struct {

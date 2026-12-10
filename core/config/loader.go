@@ -8,8 +8,8 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/spf13/viper"
 
-	"github.com/go-mice/core/config/internal/loader"
-	"github.com/go-mice/core/module/propertysource"
+	"github.com/go-mice/mice-framework/core/config/internal/loader"
+	"github.com/go-mice/mice-framework/core/module/propertysource"
 )
 
 // Loader resolves configuration with strict hierarchical precedence (lowest to highest):

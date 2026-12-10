@@ -3,8 +3,8 @@ package dbsql
 import (
 	stdsql "database/sql"
 
-	"github.com/go-mice/core"
-	dbcontracts "github.com/go-mice/core/module/db"
+	"github.com/go-mice/mice-framework/core"
+	dbcontracts "github.com/go-mice/mice-framework/core/module/db"
 )
 
 func Module() core.Option {

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	httpserver "github.com/go-mice/core/module/http/server"
+	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 )
 
 type GreetingHandler struct {

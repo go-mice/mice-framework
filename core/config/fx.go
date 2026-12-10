@@ -5,7 +5,7 @@ import (
 
 	"go.uber.org/fx"
 
-	"github.com/go-mice/core/module/propertysource"
+	"github.com/go-mice/mice-framework/core/module/propertysource"
 )
 
 // LoaderParams gathers optional config.Options and all registered PropertySources from Fx.

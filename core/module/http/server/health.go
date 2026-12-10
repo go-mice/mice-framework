@@ -9,7 +9,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/go-mice/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/health"
 )
 
 const (
