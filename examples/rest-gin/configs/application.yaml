@@ -1,0 +1,32 @@
+app:
+  name: caca
+  env: prod
+  version: 4.2.0
+  banner:
+    enabled: true
+  fx:
+    verbose: false
+  log:
+    level: info
+    format: console
+    date:
+      format: "2006-01-02T15:04:05.000Z0700"
+    masking:
+      enabled: true
+    blacklist:
+      - id: client_ip
+        strict: true
+
+server:
+  host: 127.0.0.1
+  port: 8080
+  mode: release
+  read_timeout: 10s
+  write_timeout: 15s
+  idle_timeout: 60s
+  shutdown_timeout: 5s
+  # true: /api/{version}/{app}/{path} | false: /api/{version}/{path}
+  include_app_name: true
+
+greeting:
+  message: "Hello from go-mice rest-gin"

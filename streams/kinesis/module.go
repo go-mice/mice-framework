@@ -1,0 +1,21 @@
+package streamskinesis
+
+import (
+	"github.com/go-mice/core"
+	streamcontracts "github.com/go-mice/core/module/streams"
+)
+
+func Module() core.Option {
+	return core.Module(
+		"streams-kinesis",
+		core.Provide(
+			NewConfig,
+			NewClient,
+			NewPublisher,
+			func(p *Publisher) streamcontracts.StreamPublisher { return p },
+			NewEngine,
+		),
+		core.AsHealthChecker(NewHealthChecker),
+		core.Invoke(func(*Engine) {}),
+	)
+}

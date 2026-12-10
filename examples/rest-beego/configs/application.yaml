@@ -1,0 +1,16 @@
+app:
+  name: rest-beego
+  env: local
+  version: 0.1.0
+  log:
+    level: info
+    format: console
+
+server:
+  host: 127.0.0.1
+  port: 8080
+  mode: release
+  include_app_name: true
+
+greeting:
+  message: Hello
