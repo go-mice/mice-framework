@@ -6,7 +6,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.36.3
 	github.com/aws/aws-sdk-go-v2/config v1.29.12
 	github.com/aws/aws-sdk-go-v2/service/kinesis v1.33.3
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
 	go.uber.org/zap v1.27.0
 )
 

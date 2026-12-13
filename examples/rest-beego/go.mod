@@ -3,8 +3,8 @@ module github.com/go-mice/mice-framework/examples/rest-beego
 go 1.26.12
 
 require (
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
-	github.com/go-mice/mice-framework/rest/beego v0.1.0-alpha.2
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
+	github.com/go-mice/mice-framework/rest/beego v0.1.0-alpha.3
 )
 
 require (

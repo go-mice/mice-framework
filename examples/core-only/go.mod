@@ -3,7 +3,7 @@ module github.com/go-mice/mice-framework/examples/core-only
 go 1.26.12
 
 require (
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.2
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
 	go.uber.org/zap v1.27.0
 )
 
