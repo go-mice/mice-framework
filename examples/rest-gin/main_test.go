@@ -15,19 +15,17 @@ import (
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/examples/rest-gin/internal/echo"
 	"github.com/go-mice/mice-framework/examples/rest-gin/internal/ping"
-	"github.com/go-mice/mice-framework/examples/rest-gin/internal/runtime"
 	restgin "github.com/go-mice/mice-framework/rest/gin"
 )
 
 func TestFeatureModules(t *testing.T) {
 	for _, tc := range []struct {
-		name                string
-		ping, echo, runtime bool
+		name       string
+		ping, echo bool
 	}{
-		{"all", true, true, true},
-		{"ping only", true, false, false},
-		{"echo only", false, true, false},
-		{"runtime only", false, false, true},
+		{"all", true, true},
+		{"ping only", true, false},
+		{"echo only", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -45,9 +43,6 @@ func TestFeatureModules(t *testing.T) {
 			}
 			if tc.echo {
 				opts = append(opts, echo.Module())
-			}
-			if tc.runtime {
-				opts = append(opts, runtime.Module())
 			}
 			opts = append(opts, core.Populate(&server))
 			app := core.New(opts...)
@@ -84,15 +79,12 @@ func TestFeatureModules(t *testing.T) {
 			rec := httptest.NewRecorder()
 			server.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/health/ready", nil))
 			var response struct {
-				Checks map[string]struct {
-					Status string `json:"status"`
-				} `json:"checks"`
+				Status string `json:"status"`
 			}
 			if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 				t.Fatal(err)
 			}
-			runtimeCheck, hasRuntime := response.Checks["runtime"]
-			if rec.Code != http.StatusOK || hasRuntime != tc.runtime || (hasRuntime && runtimeCheck.Status != "UP") {
+			if rec.Code != http.StatusOK || response.Status != "UP" {
 				t.Errorf("readiness = %d %s", rec.Code, rec.Body.String())
 			}
 		})

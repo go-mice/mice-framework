@@ -1,7 +1,6 @@
 package restgin
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,56 +9,6 @@ import (
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
 )
-
-type ginContext struct {
-	gc *gin.Context
-}
-
-func (c *ginContext) Context() context.Context {
-	return c.gc.Request.Context()
-}
-
-func (c *ginContext) Request() *http.Request {
-	return c.gc.Request
-}
-
-func (c *ginContext) Param(name string) string {
-	return c.gc.Param(name)
-}
-
-func (c *ginContext) Query(name string) string {
-	return c.gc.Query(name)
-}
-
-func (c *ginContext) DefaultQuery(name, defaultValue string) string {
-	return c.gc.DefaultQuery(name, defaultValue)
-}
-
-func (c *ginContext) Header(name string) string {
-	return c.gc.GetHeader(name)
-}
-
-func (c *ginContext) SetHeader(key, value string) {
-	c.gc.Header(key, value)
-}
-
-func (c *ginContext) RequestID() string {
-	return c.gc.GetString(contextKeyRequestID)
-}
-
-func (c *ginContext) BindJSON(dst any) error {
-	return c.gc.ShouldBindJSON(dst)
-}
-
-func (c *ginContext) JSON(status int, payload any) error {
-	c.gc.JSON(status, payload)
-	return nil
-}
-
-func (c *ginContext) NoContent(status int) error {
-	c.gc.Status(status)
-	return nil
-}
 
 type ginRouter struct {
 	engine      *gin.Engine
@@ -100,46 +49,22 @@ func (r *ginRouter) Group(prefix string, middlewares ...httpserver.MiddlewareFun
 		subGroup = r.engine.Group(prefix)
 	}
 
-	combined := make([]httpserver.MiddlewareFunc, 0, len(r.middlewares)+len(middlewares))
-	combined = append(combined, r.middlewares...)
-	combined = append(combined, middlewares...)
-
 	return &ginRouter{
 		engine:      r.engine,
 		group:       subGroup,
 		prefix:      httpserver.JoinPath(r.prefix, prefix),
 		logger:      r.logger,
 		registryLog: r.registryLog,
-		middlewares: combined,
+		middlewares: httpserver.CombineMiddleware(r.middlewares, middlewares),
 	}
 }
 
 func (r *ginRouter) Handle(method, path string, handler httpserver.HandlerFunc, middlewares ...httpserver.MiddlewareFunc) {
-	chain := make([]httpserver.MiddlewareFunc, 0, len(r.middlewares)+len(middlewares))
-	chain = append(chain, r.middlewares...)
-	chain = append(chain, middlewares...)
-
-	finalHandler := handler
-	for i := len(chain) - 1; i >= 0; i-- {
-		finalHandler = chain[i](finalHandler)
-	}
+	finalHandler := httpserver.Chain(handler, r.middlewares, middlewares)
 
 	r.routes().Handle(method, path, func(gc *gin.Context) {
 		ctx := &ginContext{gc: gc}
-		if err := finalHandler(ctx); err != nil {
-			reqLog := logger.FromContext(gc.Request.Context(), r.logger)
-			reqLog.Error("http handler returned error",
-				zap.String("method", gc.Request.Method),
-				zap.String("path", gc.FullPath()),
-				zap.Error(err),
-			)
-			if !gc.Writer.Written() {
-				gc.JSON(http.StatusInternalServerError, gin.H{
-					"error":      http.StatusText(http.StatusInternalServerError),
-					"request_id": ctx.RequestID(),
-				})
-			}
-		}
+		httpserver.Execute(ctx, finalHandler, gc.Writer.Written, gc.FullPath(), logger.FromContext(gc.Request.Context(), r.logger))
 	})
 
 	httpserver.LogRouteRegistered(r.registryLog, method,

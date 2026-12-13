@@ -2,22 +2,14 @@ package restbeego
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"net/http"
 	"runtime/debug"
-	"strings"
 	"time"
 
 	"go.uber.org/zap"
 
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
-)
-
-const (
-	headerRequestID   = "X-Request-Id"
-	headerTraceparent = "traceparent"
 )
 
 type requestIDKey struct{}
@@ -79,20 +71,7 @@ func wrapHandler(next http.Handler, baseLog *zap.Logger, proxies httpserver.Trus
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
-		reqID := strings.TrimSpace(r.Header.Get(headerRequestID))
-		if reqID == "" {
-			reqID = newRequestID()
-		}
-		w.Header().Set(headerRequestID, reqID)
-
-		fields := []zap.Field{
-			zap.String("request_id", reqID),
-		}
-		traceparent := strings.TrimSpace(r.Header.Get(headerTraceparent))
-		if traceparent != "" {
-			fields = append(fields, zap.String("traceparent", traceparent))
-			w.Header().Set(headerTraceparent, traceparent)
-		}
+		reqID, fields := httpserver.TraceRequest(r, w.Header())
 
 		reqLog := baseLog.With(fields...)
 		accessLog := serverLog.With(fields...)
@@ -112,40 +91,15 @@ func wrapHandler(next http.Handler, baseLog *zap.Logger, proxies httpserver.Trus
 					zap.ByteString("stack", debug.Stack()),
 				)
 				if !rw.written {
-					_ = writeJSON(rw, http.StatusInternalServerError, map[string]any{
-						"error":      http.StatusText(http.StatusInternalServerError),
-						"request_id": reqID,
-					})
+					if err := httpserver.WriteJSON(rw, http.StatusInternalServerError, httpserver.ErrorResponse(reqID)); err != nil {
+						accessLog.Error("http error response failed", zap.Error(err))
+					}
 				}
 			}
 
-			accessFields := []zap.Field{
-				zap.String("method", r.Method),
-				zap.String("path", route.path),
-				zap.Int("status", rw.status),
-				zap.Duration("latency", time.Since(start)),
-				zap.String("client_ip", proxies.ClientIP(r)),
-				zap.Int("bytes", rw.bytes),
-			}
-
-			switch {
-			case rw.status >= http.StatusInternalServerError:
-				accessLog.Error("http request completed", accessFields...)
-			case rw.status >= http.StatusBadRequest:
-				accessLog.Warn("http request completed", accessFields...)
-			default:
-				accessLog.Info("http request completed", accessFields...)
-			}
+			httpserver.LogRequestCompleted(accessLog, r, route.path, rw.status, rw.bytes, start, proxies)
 		}()
 
 		next.ServeHTTP(rw, r)
 	})
-}
-
-func newRequestID() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return hex.EncodeToString([]byte(time.Now().Format("20060102150405.000000000")))
-	}
-	return hex.EncodeToString(b[:])
 }

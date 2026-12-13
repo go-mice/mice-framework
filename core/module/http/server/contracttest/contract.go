@@ -3,6 +3,7 @@ package contracttest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -87,15 +88,57 @@ type namedHandler struct{ *handler }
 
 func (*namedHandler) HandlerName() string { return "WebhookHandler" }
 
-func (h *handler) Version() string {
-	if h.raw {
-		return ""
-	}
-	return "v3"
+type multiHandler struct{}
+
+func (*multiHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	return r.Version("v1.0.1").
+		GET("error", func(httpserver.Context) error { return errors.New("private error") }).
+		GET("marshal", func(c httpserver.Context) error { return c.JSON(http.StatusOK, make(chan int)) }).
+		GET("written", func(c httpserver.Context) error {
+			if err := c.JSON(http.StatusAccepted, map[string]string{"result": "kept"}); err != nil {
+				return err
+			}
+			return errors.New("after JSON")
+		}).
+		GET("empty", func(c httpserver.Context) error {
+			if err := c.NoContent(http.StatusNoContent); err != nil {
+				return err
+			}
+			return errors.New("after NoContent")
+		}).
+		POST("second", func(c httpserver.Context) error { return c.NoContent(http.StatusNoContent) }).
+		OPTIONS("options", func(c httpserver.Context) error { return c.NoContent(http.StatusNoContent) }).
+		HEAD("head", func(c httpserver.Context) error { return c.NoContent(http.StatusNoContent) }).
+		Version("v2").GET("new", func(c httpserver.Context) error { return c.NoContent(http.StatusNoContent) })
 }
-func (h *handler) Path() string     { return h.path }
-func (h *handler) Method() string   { return h.method }
-func (h *handler) Unprefixed() bool { return h.raw }
+
+type invalidHandler struct{}
+
+func (*invalidHandler) HandlerName() string { return "InvalidRouteHandler" }
+
+func (*invalidHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	return r.Version("v1.0.0-beta.1").GET("bad", func(httpserver.Context) error { return nil })
+}
+
+type failingWriter struct {
+	header http.Header
+	status int
+	writes int
+}
+
+func (w *failingWriter) Header() http.Header    { return w.header }
+func (w *failingWriter) WriteHeader(status int) { w.status = status }
+func (w *failingWriter) Write([]byte) (int, error) {
+	w.writes++
+	return 0, errors.New("write failed")
+}
+
+func (h *handler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	if h.raw {
+		return r.Unversioned().Method(h.method, h.path, h.Handle)
+	}
+	return r.Version("v3").Method(h.method, h.path, h.Handle)
+}
 func (h *handler) Handle(c httpserver.Context) error {
 	if h.method == http.MethodPost {
 		var payload struct {
@@ -152,6 +195,7 @@ server:
 		core.AsHTTPHandler(func() httpserver.HTTPHandler {
 			return &namedHandler{&handler{path: "/webhook", method: http.MethodPost, raw: true}}
 		}),
+		core.AsHTTPHandler(func() httpserver.HTTPHandler { return &multiHandler{} }),
 		core.AsHTTPMiddleware(func() httpserver.MiddlewareFunc { return header("X-Global") }),
 		core.AsHealthChecker(func() health.HealthChecker { return checker{} }),
 		core.Invoke(func(r httpserver.Router) {
@@ -251,6 +295,45 @@ server:
 			t.Errorf("manual route: status=%d headers=%v", rec.Code, rec.Header())
 		}
 	}
+	for _, path := range []string{"error", "marshal"} {
+		rec = do("GET", "/service/v1.0.1/"+path, "", "203.0.113.1:123", "")
+		var payload map[string]string
+		err := json.Unmarshal(rec.Body.Bytes(), &payload)
+		if rec.Code != 500 || err != nil || len(payload) != 2 || payload["error"] != "Internal Server Error" || payload["request_id"] != "contract-id" {
+			t.Errorf("%s: status=%d body=%s err=%v", path, rec.Code, rec.Body.String(), err)
+		}
+	}
+	rec = do("GET", "/service/v1.0.1/written", "", "203.0.113.1:123", "")
+	var written map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &written); err != nil || rec.Code != 202 || len(written) != 1 || written["result"] != "kept" {
+		t.Errorf("written response: status=%d body=%s err=%v", rec.Code, rec.Body.String(), err)
+	}
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/service/v1.0.1/empty"}, {"POST", "/service/v1.0.1/second"},
+		{"OPTIONS", "/service/v1.0.1/options"}, {"HEAD", "/service/v1.0.1/head"},
+		{"GET", "/service/v2/new"},
+	} {
+		rec = do(tc.method, tc.path, "", "203.0.113.1:123", "")
+		if rec.Code != 204 || rec.Body.Len() != 0 {
+			t.Errorf("%s: status=%d body=%s", tc.path, rec.Code, rec.Body.String())
+		}
+	}
+	if n := logs.FilterMessage("http handler returned error").Len(); n != 4 {
+		t.Errorf("handler error logs = %d, want 4", n)
+	}
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{{"error", 500}, {"written", 202}} {
+		writer := &failingWriter{header: make(http.Header)}
+		engine.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "/service/v1.0.1/"+tc.path, nil))
+		if writer.status != tc.status || writer.writes != 1 {
+			t.Errorf("%s write failure: status=%d writes=%d", tc.path, writer.status, writer.writes)
+		}
+	}
+	if n := logs.FilterMessage("http error response failed").Len(); n != 1 {
+		t.Errorf("error response failure logs = %d, want 1", n)
+	}
 	rec = do("GET", "/health/ready", "", "203.0.113.1:123", "")
 	if rec.Code != 503 || strings.Contains(rec.Body.String(), "private database detail") || !strings.Contains(rec.Body.String(), "check failed") || rec.Header().Get("X-Global") != "" {
 		t.Errorf("readiness: status=%d headers=%v body=%s", rec.Code, rec.Header(), rec.Body.String())
@@ -265,5 +348,26 @@ server:
 	}
 	if !seen["203.0.113.1"] || !seen["198.51.100.2"] || seen["198.51.100.1"] {
 		t.Errorf("unexpected trusted proxy handling: %v", seen)
+	}
+
+	invalidCore, invalidLogs := observer.New(zap.DebugLevel)
+	invalidApp := core.New(
+		core.WithConfigOptions(config.Options{ConfigDir: dir}),
+		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(invalidCore) }),
+		module,
+		core.AsHTTPHandler(func() httpserver.HTTPHandler { return &invalidHandler{} }),
+	)
+	err := invalidApp.Err()
+	var routeErr *httpserver.RouteConfigError
+	wantRouteError := `cannot register InvalidRouteHandler: invalid route version "v1.0.0-beta.1" (expected a numeric version like "v1", "v1.0", or "v1.0.1" without tags or wildcards)`
+	if !errors.As(err, &routeErr) || routeErr.Error() != wantRouteError {
+		t.Errorf("invalid version startup error = %v", err)
+	}
+	errorLogs := invalidLogs.FilterLevelExact(zap.ErrorLevel).All()
+	if len(errorLogs) != 1 {
+		t.Fatalf("invalid version error logs = %+v, want exactly one", errorLogs)
+	}
+	if entry := errorLogs[0]; entry.LoggerName != "InvalidRouteHandler" || entry.Message != wantRouteError || entry.Stack != "" || len(entry.Context) != 0 {
+		t.Errorf("invalid version error log = %+v", entry)
 	}
 }

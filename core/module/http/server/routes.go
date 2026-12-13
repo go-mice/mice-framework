@@ -2,7 +2,9 @@ package server
 
 import (
 	"fmt"
+	"net/http"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"go.uber.org/zap"
@@ -65,30 +67,141 @@ func JoinPath(prefix, routePath string) string {
 	return left + "/" + right
 }
 
-// HandlerRoute builds the automatic route or preserves an explicitly unprefixed path.
-func HandlerRoute(handler HTTPHandler, base, app string, includeApp bool) (method, path string, err error) {
-	method = strings.ToUpper(strings.TrimSpace(handler.Method()))
-	rawPath := handler.Path()
-	path = strings.TrimSpace(rawPath)
-	if method == "" || path == "" {
-		return "", "", fmt.Errorf("handler must define a non-empty method and path")
+var routeVersion = regexp.MustCompile(`^v[0-9]+(\.[0-9]+){0,2}$`)
+
+// RouteConfigError describes an invalid automatic route declaration.
+type RouteConfigError struct {
+	HandlerName string
+	Version     string
+}
+
+func (e *RouteConfigError) Error() string {
+	return fmt.Sprintf(
+		"cannot register %s: invalid route version %q (expected a numeric version like \"v1\", \"v1.0\", or \"v1.0.1\" without tags or wildcards)",
+		e.HandlerName,
+		e.Version,
+	)
+}
+
+type routeDeclaration struct {
+	method, path, version string
+	handler               HandlerFunc
+	middlewares           []MiddlewareFunc
+}
+
+type routeRegistrar struct {
+	base, app   string
+	handlerName string
+	includeApp  bool
+	version     string
+	selected    bool
+	err         error
+	routes      []routeDeclaration
+}
+
+func (*routeRegistrar) routeRegistrar() {}
+
+func (r *routeRegistrar) Version(v string) RouteRegistrar {
+	if !routeVersion.MatchString(v) && r.err == nil {
+		r.err = &RouteConfigError{HandlerName: r.handlerName, Version: v}
 	}
-	if raw, ok := handler.(UnprefixedHTTPHandler); ok && raw.Unprefixed() {
-		if !strings.HasPrefix(rawPath, "/") {
-			return "", "", fmt.Errorf("unprefixed handler path must begin with /")
+	r.version, r.selected = v, true
+	return r
+}
+
+func (r *routeRegistrar) Unversioned() RouteRegistrar {
+	r.version, r.selected = "", true
+	return r
+}
+
+func (r *routeRegistrar) Method(method, path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar {
+	if r.err != nil {
+		return r
+	}
+	switch method {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+		http.MethodOptions, http.MethodHead, http.MethodConnect, http.MethodTrace:
+	default:
+		r.err = fmt.Errorf("unsupported HTTP method %q", method)
+		return r
+	}
+	if !r.selected || path == "" || strings.TrimSpace(path) != path || handler == nil {
+		r.err = fmt.Errorf("route %s %q requires a version (or Unversioned), a path and a handler", method, path)
+		return r
+	}
+	if r.version == "" {
+		if !strings.HasPrefix(path, "/") {
+			r.err = fmt.Errorf("unversioned route path %q must begin with /", path)
+			return r
 		}
-		return method, rawPath, nil
+	} else {
+		base := r.base
+		if strings.TrimSpace(base) == "" {
+			base = "/api"
+		}
+		prefix := JoinPath(base, r.version)
+		if r.includeApp {
+			prefix = JoinPath(prefix, strings.Trim(strings.TrimSpace(r.app), "/"))
+		}
+		path = JoinPath(prefix, path)
 	}
-	version := strings.Trim(strings.TrimSpace(handler.Version()), "/")
-	if version == "" {
-		return "", "", fmt.Errorf("handler must define a non-empty version")
+	r.routes = append(r.routes, routeDeclaration{method, path, r.version, handler, append([]MiddlewareFunc(nil), middlewares...)})
+	return r
+}
+
+func (r *routeRegistrar) GET(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodGet, p, h, m...)
+}
+func (r *routeRegistrar) POST(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodPost, p, h, m...)
+}
+func (r *routeRegistrar) PUT(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodPut, p, h, m...)
+}
+func (r *routeRegistrar) PATCH(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodPatch, p, h, m...)
+}
+func (r *routeRegistrar) DELETE(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodDelete, p, h, m...)
+}
+func (r *routeRegistrar) OPTIONS(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodOptions, p, h, m...)
+}
+func (r *routeRegistrar) HEAD(p string, h HandlerFunc, m ...MiddlewareFunc) RouteRegistrar {
+	return r.Method(http.MethodHead, p, h, m...)
+}
+
+// RegisterHandler validates all declarations before registering them with the adapter.
+func RegisterHandler(handler HTTPHandler, base, app string, includeApp bool, router func(version string) Router) error {
+	r := &routeRegistrar{base: base, app: app, includeApp: includeApp, handlerName: HandlerName(handler)}
+	result := handler.Register(r)
+	if r.err != nil {
+		return r.err
 	}
-	if strings.TrimSpace(base) == "" {
-		base = "/api"
+	if returned, ok := result.(*routeRegistrar); !ok || returned != r {
+		return fmt.Errorf("handler must return its route registrar")
 	}
-	prefix := JoinPath(base, version)
-	if includeApp {
-		prefix = JoinPath(prefix, strings.Trim(strings.TrimSpace(app), "/"))
+	if len(r.routes) == 0 {
+		return fmt.Errorf("handler must register at least one route")
 	}
-	return method, JoinPath(prefix, path), nil
+	for _, route := range r.routes {
+		router(route.version).Handle(route.method, route.path, route.handler, route.middlewares...)
+	}
+	return nil
+}
+
+// RegisterHandlers registers automatic handlers and identifies invalid ones.
+func RegisterHandlers(handlers []HTTPHandler, base, app string, includeApp bool, router func(name, version string) Router) error {
+	for _, handler := range handlers {
+		if handler == nil {
+			continue
+		}
+		name := HandlerName(handler)
+		if err := RegisterHandler(handler, base, app, includeApp, func(version string) Router {
+			return router(name, version)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

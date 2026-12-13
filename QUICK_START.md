@@ -9,7 +9,23 @@ cd core
 go test ./...
 ```
 
-From the workspace root, run the focused multi-module test command in [README.md](README.md#running-tests). To run an example:
+From the workspace root, test all workspace modules:
+
+```bash
+go test ./core/... ./rest/gin/... ./rest/beego/... \
+  ./examples/core-only/... ./examples/rest-gin/... ./examples/rest-beego/... \
+  ./db/gorm/... ./db/sql/... ./mq/memory/... ./mq/rabbitmq/... \
+  ./streams/kafka/... ./streams/kinesis/...
+```
+
+For the HTTP changes only:
+
+```bash
+go test ./core/module/http/server/... ./rest/gin/... ./rest/beego/... \
+  ./examples/rest-gin/... ./examples/rest-beego/...
+```
+
+To run an example:
 
 ```bash
 cd examples/rest-gin
@@ -21,6 +37,36 @@ start with `github.com/go-mice/mice-framework/`, for example
 `github.com/go-mice/mice-framework/core` and
 `github.com/go-mice/mice-framework/rest/gin`. The previous
 `github.com/go-mice/...` paths are no longer supported.
+
+## HTTP handlers
+
+Automatic handlers now implement one registration method instead of
+`Version`, `Method`, `Path`, and `Handle` metadata methods:
+
+```go
+func (h *Handler) Register(r server.RouteRegistrar) server.RouteRegistrar {
+    return r.Version("v1").GET("items/:id", h.get).
+        POST("items", h.create)
+}
+```
+
+Register the handler with `core.AsHTTPHandler`. Each `Version` applies to
+subsequent routes and must be `vN`, `vN.M`, or `vN.M.P`, with numeric
+components only. Invalid declarations fail application initialization. The
+framework constructs `/api/v1/<app-name>/items/:id` by default;
+`server.base_path` and `server.include_app_name` control the prefix. Use
+`Unversioned().POST("/webhook", h.webhook)` for an explicitly unprefixed,
+absolute route. `Method` supports the standard HTTP methods; the common verbs
+also have named methods. Middleware can be passed after each handler.
+
+Core composes middleware, resolves routes, handles tracing and access-log
+fields, marshals JSON before committing, and logs returned errors. An
+uncommitted response receives a generic 500 JSON with the request ID; a
+committed response is never replaced. Engines retain their native router,
+context, response-commit tracking and recovery.
+`ctx.JSON` returns serialization or write errors; return those errors from the
+handler. The separately injected manual `server.Router` remains available for
+routes that do not use automatic registration.
 
 ## Framework version
 

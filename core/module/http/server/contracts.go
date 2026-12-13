@@ -41,17 +41,23 @@ type Router interface {
 // HTTPHandler is an adapter at the HTTP boundary, not a required application
 // layer or a dependency for domain services.
 type HTTPHandler interface {
-	Version() string
-	Method() string
-	Path() string
-	Handle(ctx Context) error
+	Register(RouteRegistrar) RouteRegistrar
 }
 
-// UnprefixedHTTPHandler opts an automatic handler out of the versioned prefix.
-// Its Path must start with "/" and is registered exactly as provided.
-type UnprefixedHTTPHandler interface {
-	HTTPHandler
-	Unprefixed() bool
+// RouteRegistrar collects routes for an HTTP handler. Version or Unversioned
+// must be selected before adding routes. Registration errors stop startup.
+type RouteRegistrar interface {
+	Version(string) RouteRegistrar
+	Unversioned() RouteRegistrar
+	Method(method, path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	GET(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	POST(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	PUT(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	PATCH(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	DELETE(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	OPTIONS(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	HEAD(path string, handler HandlerFunc, middlewares ...MiddlewareFunc) RouteRegistrar
+	routeRegistrar()
 }
 
 type NamedHTTPHandler interface {

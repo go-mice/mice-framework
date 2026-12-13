@@ -4,10 +4,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"reflect"
 
 	"github.com/go-playground/validator/v10"
 )
+
+// WriteJSON marshals before committing the response so callers can handle errors.
+func WriteJSON(w http.ResponseWriter, status int, payload any) error {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_, err = w.Write(body)
+	return err
+}
 
 var bindingValidator = func() *validator.Validate {
 	v := validator.New()

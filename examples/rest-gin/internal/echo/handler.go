@@ -17,9 +17,9 @@ func NewEchoHandler(log *zap.Logger) *EchoHandler {
 	return &EchoHandler{logger: log}
 }
 
-func (h *EchoHandler) Version() string { return "v1" }
-func (h *EchoHandler) Method() string  { return http.MethodPost }
-func (h *EchoHandler) Path() string    { return "/echo" }
+func (h *EchoHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	return r.Version("v1").POST("echo", h.Handle)
+}
 
 func (h *EchoHandler) Handle(ctx httpserver.Context) error {
 	reqLog := logger.FromContext(ctx.Context(), h.logger)
@@ -27,6 +27,7 @@ func (h *EchoHandler) Handle(ctx httpserver.Context) error {
 	var body struct {
 		Text string `json:"text"`
 	}
+
 	if err := ctx.BindJSON(&body); err != nil || body.Text == "" {
 		return ctx.JSON(http.StatusBadRequest, map[string]string{
 			"error": "text is required",

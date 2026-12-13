@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 
 	"github.com/beego/beego/v2/server/web"
@@ -56,20 +55,13 @@ func newEngine(
 
 	registerHealthRoutes(reg, registryLog, checks)
 
-	for _, handler := range handlers {
-		if handler == nil {
-			continue
-		}
-		handlerName := httpserver.HandlerName(handler)
-		version := strings.Trim(strings.TrimSpace(handler.Version()), "/")
-		method, fullPath, err := httpserver.HandlerRoute(handler, cfg.BasePath, appCfg.Name, cfg.IncludeAppName)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rest/beego: handler %q: %w", handlerName, err)
-		}
-		handlerLog := httpserver.HandlerRouteLogger(log, handlerName, version)
+	if err := httpserver.RegisterHandlers(handlers, cfg.BasePath, appCfg.Name, cfg.IncludeAppName, func(name, version string) httpserver.Router {
+		handlerLog := httpserver.HandlerRouteLogger(log, name, version)
 		handlerRouter := newBeegoRouter(reg, log, handlerLog)
 		handlerRouter.Use(middlewares...)
-		handlerRouter.Handle(method, fullPath, handler.Handle)
+		return handlerRouter
+	}); err != nil {
+		return nil, nil, err
 	}
 
 	router := newBeegoRouter(reg, log, log.Named("router").WithOptions(zap.WithCaller(false)))

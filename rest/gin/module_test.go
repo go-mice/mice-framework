@@ -30,9 +30,9 @@ func newTestItemHandler(log *zap.Logger) *testItemHandler {
 	return &testItemHandler{log: log}
 }
 
-func (h *testItemHandler) Version() string { return "v1" }
-func (h *testItemHandler) Method() string  { return http.MethodGet }
-func (h *testItemHandler) Path() string    { return "/items/:id" }
+func (h *testItemHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	return r.Version("v1").GET("items/:id", h.Handle)
+}
 
 func (h *testItemHandler) Handle(ctx httpserver.Context) error {
 	reqLog := logger.FromContext(ctx.Context(), h.log)
@@ -47,11 +47,16 @@ func (h *testItemHandler) Handle(ctx httpserver.Context) error {
 
 type testPanicHandler struct{}
 
+var (
+	_ httpserver.HTTPHandler = (*testItemHandler)(nil)
+	_ httpserver.HTTPHandler = (*testPanicHandler)(nil)
+)
+
 func newTestPanicHandler() *testPanicHandler { return &testPanicHandler{} }
 
-func (h *testPanicHandler) Version() string { return "v1" }
-func (h *testPanicHandler) Method() string  { return http.MethodGet }
-func (h *testPanicHandler) Path() string    { return "/panic" }
+func (h *testPanicHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegistrar {
+	return r.Version("v1").GET("panic", h.Handle)
+}
 func (h *testPanicHandler) Handle(httpserver.Context) error {
 	panic("simulated handler panic")
 }

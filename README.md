@@ -1,7 +1,8 @@
 # <img src="https://avatars.githubusercontent.com/u/366723294" width="80" height="80"> Mice Framework 
-This is the home of the Core for the Mice Framework.
 
-Mice provides everything required beyond the Go programming language for creating enterprise applications for a wide range of scenarios and architectures.
+Mice Framework is a modular Go framework for building enterprise applications across REST, database, messaging, and streaming architectures.
+
+It combines dependency injection, environment-aware configuration, structured logging, lifecycle management, health checks, and versioned module releases with adapters for frameworks and services such as Gin, Beego, GORM, SQL databases, RabbitMQ, Kafka, and Kinesis. Start with the core module or compose only the integrations your application needs.
 
 
 ## Documentation

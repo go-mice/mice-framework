@@ -14,9 +14,11 @@ import (
 func registerHealthRoutes(reg *web.ControllerRegister, registryLog *zap.Logger, checks []health.HealthChecker) {
 	reg.Get("/health/live", func(bc *beecontext.Context) {
 		setRoute(bc.Request.Context(), "/health/live")
-		_ = writeJSON(bc.ResponseWriter, http.StatusOK, map[string]string{
+		if err := httpserver.WriteJSON(bc.ResponseWriter, http.StatusOK, map[string]string{
 			"status": "UP",
-		})
+		}); err != nil {
+			registryLog.Error("health response failed", zap.Error(err))
+		}
 	})
 	httpserver.LogRouteRegistered(registryLog, http.MethodGet,
 		zap.String("handler", "HealthLiveHandler"),
@@ -26,7 +28,9 @@ func registerHealthRoutes(reg *web.ControllerRegister, registryLog *zap.Logger, 
 	reg.Get("/health/ready", func(bc *beecontext.Context) {
 		setRoute(bc.Request.Context(), "/health/ready")
 		status, response := httpserver.Readiness(bc.Request.Context(), registryLog, checks)
-		_ = writeJSON(bc.ResponseWriter, status, response)
+		if err := httpserver.WriteJSON(bc.ResponseWriter, status, response); err != nil {
+			registryLog.Error("health response failed", zap.Error(err))
+		}
 	})
 	httpserver.LogRouteRegistered(registryLog, http.MethodGet,
 		zap.String("handler", "HealthReadyHandler"),
