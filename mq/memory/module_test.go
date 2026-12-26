@@ -13,6 +13,13 @@ import (
 	mqmemory "github.com/go-mice/mice-framework/mq/memory"
 )
 
+type testRootConfig struct {
+	App config.AppConfig `mapstructure:"app"`
+	MQ  struct {
+		Memory mqmemory.Config `mapstructure:"memory"`
+	} `mapstructure:"mq"`
+}
+
 type testQueueConsumer struct {
 	queue string
 	ch    chan mqcontracts.QueueMessage
@@ -38,6 +45,7 @@ func TestMemoryMQPublishConsumeErrorAndDrain(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		mqmemory.Module(),
 		core.AsQueueConsumer(func() *testQueueConsumer {

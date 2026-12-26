@@ -15,6 +15,13 @@ import (
 	streamskafka "github.com/go-mice/mice-framework/streams/kafka"
 )
 
+type testRootConfig struct {
+	App     config.AppConfig `mapstructure:"app"`
+	Streams struct {
+		Kafka streamskafka.Config `mapstructure:"kafka"`
+	} `mapstructure:"streams"`
+}
+
 type ordersConsumer struct{}
 
 func (c *ordersConsumer) Topic() string { return "orders.created" }
@@ -52,6 +59,7 @@ streams:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		streamskafka.Module(),
 		core.AsStreamConsumer(func() *ordersConsumer { return &ordersConsumer{} }),
@@ -125,6 +133,7 @@ app:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		streamskafka.Module(),
 	)
 	if app.Err() == nil {

@@ -12,11 +12,18 @@ import (
 )
 
 func TestHTTPContract(t *testing.T) {
-	contracttest.Run(t, core.Options(restgin.Module(), core.Provide(func(engine *gin.Engine) http.Handler {
-		return engine
-	})))
+	contracttest.Run(t, core.Options(
+		core.ProvideRootConfig[testRootConfig](),
+		restgin.Module(),
+		core.Provide(func(engine *gin.Engine) http.Handler { return engine }),
+	))
 }
 
 func TestAddressInUse(t *testing.T) {
-	contracttest.RunAddressInUse(t, restgin.Module())
+	contracttest.RunAddressInUse(t,
+		core.Options(
+			core.ProvideRootConfig[testRootConfig](),
+			restgin.Module(),
+		),
+	)
 }

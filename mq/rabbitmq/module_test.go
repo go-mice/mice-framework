@@ -17,6 +17,13 @@ import (
 	mqrabbitmq "github.com/go-mice/mice-framework/mq/rabbitmq"
 )
 
+type testRootConfig struct {
+	App config.AppConfig `mapstructure:"app"`
+	MQ  struct {
+		RabbitMQ mqrabbitmq.Config `mapstructure:"rabbitmq"`
+	} `mapstructure:"mq"`
+}
+
 type stubAcknowledger struct {
 	acked   bool
 	nacked  bool
@@ -113,6 +120,7 @@ mq:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		mqrabbitmq.Module(),
 		core.AsQueueConsumer(func() *stubQueueConsumer { return &stubQueueConsumer{queue: "invoices"} }),
@@ -145,6 +153,7 @@ mq:
 func TestRabbitMQConfigRequiresURL(t *testing.T) {
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testRootConfig](),
 		mqrabbitmq.Module(),
 	)
 	if app.Err() == nil {

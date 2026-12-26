@@ -19,6 +19,11 @@ import (
 	restbeego "github.com/go-mice/mice-framework/rest/beego"
 )
 
+type testRootConfig struct {
+	App    config.AppConfig       `mapstructure:"app"`
+	Server restbeego.ServerConfig `mapstructure:"server"`
+}
+
 type testItemHandler struct {
 	log logger.Logger
 }
@@ -99,6 +104,7 @@ func TestRestBeegoRoutesHealthObservabilityAndRecovery(t *testing.T) {
 	var srv *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restbeego.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
@@ -218,6 +224,7 @@ func TestRestBeegoHealthReadyDegradedAndLifecycle(t *testing.T) {
 	var srv *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restbeego.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
@@ -271,6 +278,7 @@ func TestDefaultQueryDistinguishesEmptyFromMissing(t *testing.T) {
 	var srv *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		restbeego.Module(),
 		core.Invoke(func(router httpserver.Router) {
 			router.GET("/query", func(ctx httpserver.Context) error {

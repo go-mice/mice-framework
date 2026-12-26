@@ -26,6 +26,7 @@ func TestAddressInUseReportsRollbackFailure(t *testing.T) {
 	observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testAppRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.Module("started", core.OnLifecycle(lifecycle.Hook{
 			OnStart: func(context.Context) error { return nil },
@@ -58,6 +59,7 @@ func TestAddressInUseMessage(t *testing.T) {
 			observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 			app := core.New(
 				core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+				core.ProvideRootConfig[testAppRootConfig](),
 				core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 				core.OnStart(func(context.Context) error {
 					return &net.OpError{Op: "listen", Net: "tcp", Addr: tc.addr, Err: syscall.EADDRINUSE}
@@ -82,6 +84,7 @@ func TestOtherStartupErrorsRemainVisible(t *testing.T) {
 	observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testAppRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.OnStart(func(context.Context) error { return want }),
 	)
@@ -107,6 +110,10 @@ type testRootConfig struct {
 	Custom testConfig       `mapstructure:"custom"`
 }
 
+type testAppRootConfig struct {
+	App config.AppConfig `mapstructure:"app"`
+}
+
 type mapPropertySource struct {
 	values map[string]any
 }
@@ -125,6 +132,7 @@ func TestCoreFxFailFastOnInvalidConfig(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testAppRootConfig](),
 	)
 	if app.Err() == nil {
 		t.Fatal("expected core.New to fail fast on invalid app.log.level, got nil error")
@@ -224,6 +232,7 @@ func TestCoreRuntimeInitializedAndShutdownOrder(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir, Profile: "eu"}),
+		core.ProvideRootConfig[testAppRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.AsPropertySource(func() propertysource.PropertySource {
 			return &mapPropertySource{values: map[string]any{}}
@@ -300,6 +309,7 @@ func TestCoreFxVerboseEmitsFxLogs(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testAppRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 	)
 	if err := app.Err(); err != nil {
@@ -331,6 +341,7 @@ func TestContextStartedTimingLogsWithoutPerHookDuplicates(t *testing.T) {
 	started := false
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testAppRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.OnStart(func(context.Context) error {
 			started = true

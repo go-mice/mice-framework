@@ -191,6 +191,9 @@ func TestFxLoggerModule(t *testing.T) {
 	var log Logger
 	app := fx.New(Module,
 		fx.Supply(&config.Options{ConfigDir: dir}),
+		fx.Supply(config.NewRootBinding[struct {
+			App config.AppConfig `mapstructure:"app"`
+		}]()),
 		fx.Provide(config.NewFxLoader, config.NewAppConfig),
 		fx.Populate(&log), fx.NopLogger,
 	)

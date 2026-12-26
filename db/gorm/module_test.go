@@ -16,6 +16,13 @@ import (
 	dbgorm "github.com/go-mice/mice-framework/db/gorm"
 )
 
+type testRootConfig struct {
+	App config.AppConfig `mapstructure:"app"`
+	DB  struct {
+		Gorm dbgorm.Config `mapstructure:"gorm"`
+	} `mapstructure:"db"`
+}
+
 type sampleItem struct {
 	ID   uint   `gorm:"primaryKey"`
 	Name string `gorm:"not null"`
@@ -50,6 +57,7 @@ db:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		dbgorm.Module(),
 		core.Populate(&db, &checks),
@@ -108,6 +116,7 @@ db:
 func TestGormConfigValidatesDriverAndDSN(t *testing.T) {
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testRootConfig](),
 		dbgorm.Module(),
 	)
 	if app.Err() == nil {

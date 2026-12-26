@@ -18,6 +18,13 @@ import (
 	streamskinesis "github.com/go-mice/mice-framework/streams/kinesis"
 )
 
+type testRootConfig struct {
+	App     config.AppConfig `mapstructure:"app"`
+	Streams struct {
+		Kinesis streamskinesis.Config `mapstructure:"kinesis"`
+	} `mapstructure:"streams"`
+}
+
 type fakeKinesisAPI struct {
 	mu      sync.Mutex
 	records []types.Record
@@ -104,6 +111,7 @@ streams:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		streamskinesis.Module(),
 		core.Decorate(func(streamskinesis.API) streamskinesis.API { return fake }),
 		core.AsStreamConsumer(func() *captureConsumer { return &captureConsumer{ch: received} }),

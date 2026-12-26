@@ -19,6 +19,11 @@ import (
 	restgin "github.com/go-mice/mice-framework/rest/gin"
 )
 
+type testRootConfig struct {
+	App    config.AppConfig     `mapstructure:"app"`
+	Server restgin.ServerConfig `mapstructure:"server"`
+}
+
 type testItemHandler struct {
 	log logger.Logger
 }
@@ -111,6 +116,7 @@ func TestRestGinHealthRoutesObservabilityAndRecovery(t *testing.T) {
 	var srv *restgin.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restgin.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
@@ -222,6 +228,7 @@ func TestRestGinHealthReadyReturns503WhenDegraded(t *testing.T) {
 	var srv *restgin.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restgin.Module(),
 		core.AsHealthChecker(func() health.HealthChecker {
@@ -275,6 +282,7 @@ func TestRestGinLifecycleEphemeralPort(t *testing.T) {
 	var srv *restgin.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		restgin.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
 		core.AsHTTPHandler(newTestPanicHandler),
@@ -325,6 +333,7 @@ func TestRestGinRouteRegistrationListeningAndShutdownLogs(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restgin.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
@@ -471,6 +480,7 @@ func TestRestGinIncludeAppNameToggle(t *testing.T) {
 			var srv *restgin.Server
 			app := core.New(
 				core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+				core.ProvideRootConfig[testRootConfig](),
 				restgin.Module(),
 				core.AsHTTPHandler(newTestItemHandler),
 				core.Populate(&srv),
@@ -501,6 +511,7 @@ func TestRestGin404LogsWarnAndNormalizesBytes(t *testing.T) {
 	var srv *restgin.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restgin.Module(),
 		core.AsHTTPHandler(newTestItemHandler),

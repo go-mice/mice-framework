@@ -18,6 +18,13 @@ import (
 	dbsql "github.com/go-mice/mice-framework/db/sql"
 )
 
+type testRootConfig struct {
+	App config.AppConfig `mapstructure:"app"`
+	DB  struct {
+		SQL dbsql.Config `mapstructure:"sql"`
+	} `mapstructure:"db"`
+}
+
 type stubDriver struct {
 	mu      sync.Mutex
 	pingErr error
@@ -86,6 +93,7 @@ db:
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		dbsql.Module(),
 		core.Populate(&db, &checks),
@@ -137,6 +145,7 @@ db:
 func TestSQLConfigRequiresDSN(t *testing.T) {
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
+		core.ProvideRootConfig[testRootConfig](),
 		dbsql.Module(),
 	)
 	if app.Err() == nil {
