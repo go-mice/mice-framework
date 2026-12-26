@@ -4,11 +4,11 @@ import (
 	"net/http"
 
 	"github.com/beego/beego/v2/server/web"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type Config struct {
@@ -21,7 +21,7 @@ type Config struct {
 func NewEngine(
 	appCfg *config.AppConfig,
 	cfg Config,
-	log *zap.Logger,
+	log logger.Logger,
 	handlers core.HTTPHandlers,
 	checks core.HealthCheckers,
 	middlewares core.HTTPMiddlewares,
@@ -41,7 +41,7 @@ func NewEngine(
 		webConfig.RunMode = "test"
 	}
 	reg := web.NewControllerRegisterWithCfg(&webConfig)
-	registryLog := log.Named("auto-registry").WithOptions(zap.WithCaller(false))
+	registryLog := log.Named("auto-registry").WithoutCaller()
 
 	registerHealthRoutes(reg, registryLog, checks)
 
@@ -54,7 +54,7 @@ func NewEngine(
 		return nil, nil, err
 	}
 
-	router := newBeegoRouter(reg, log, log.Named("router").WithOptions(zap.WithCaller(false)))
+	router := newBeegoRouter(reg, log, log.Named("router").WithoutCaller())
 	router.Use(middlewares...)
 	return wrapHandler(reg, log, proxies), router, nil
 }

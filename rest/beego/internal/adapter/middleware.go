@@ -6,8 +6,6 @@ import (
 	"runtime/debug"
 	"time"
 
-	"go.uber.org/zap"
-
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
 )
@@ -65,8 +63,8 @@ func (w *statusResponseWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func wrapHandler(next http.Handler, baseLog *zap.Logger, proxies httpserver.TrustedProxies) http.Handler {
-	serverLog := baseLog.Named("http-server").WithOptions(zap.WithCaller(false))
+func wrapHandler(next http.Handler, baseLog logger.Logger, proxies httpserver.TrustedProxies) http.Handler {
+	serverLog := baseLog.Named("http-server").WithoutCaller()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -84,15 +82,15 @@ func wrapHandler(next http.Handler, baseLog *zap.Logger, proxies httpserver.Trus
 
 		defer func() {
 			if rec := recover(); rec != nil {
-				accessLog.Error("http panic recovered",
-					zap.Any("panic", rec),
-					zap.String("method", r.Method),
-					zap.String("path", route.path),
-					zap.ByteString("stack", debug.Stack()),
+				accessLog.Error(r.Context(), "http panic recovered",
+					logger.Any("panic", rec),
+					logger.String("method", r.Method),
+					logger.String("path", route.path),
+					logger.ByteString("stack", debug.Stack()),
 				)
 				if !rw.written {
 					if err := httpserver.WriteJSON(rw, http.StatusInternalServerError, httpserver.ErrorResponse(reqID)); err != nil {
-						accessLog.Error("http error response failed", zap.Error(err))
+						accessLog.Error(r.Context(), "http error response failed", logger.Error(err))
 					}
 				}
 			}

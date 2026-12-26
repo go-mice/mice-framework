@@ -38,7 +38,7 @@ start with `github.com/go-mice/mice-framework/`, for example
 `github.com/go-mice/mice-framework/rest/gin`. The previous
 `github.com/go-mice/...` paths are no longer supported.
 
-## Configuration direction
+## Configuration
 
 > An application registers exactly one root configuration. The framework
 > loads, validates, and shares that object with all modules.
@@ -110,7 +110,8 @@ func (s *Service) Ping(ctx context.Context) Response {
 }
 ```
 
-Application modules do not register sections independently:
+Application modules do not register sections independently. The following
+legacy pattern is intentionally no longer available:
 
 ```go
 core.ProvideConfig[GreetingConfig]("greeting")

@@ -104,6 +104,10 @@ func BindTyped[T any](loader *Loader, prefix string, defaults ...map[string]any)
 	if cfg, ok, err := rootSection[T](loader, prefix); ok || err != nil {
 		return cfg, err
 	}
+	if loader.hasRoot() {
+		var zero T
+		return zero, fmt.Errorf("config: root does not contain section %q", prefix)
+	}
 	var cfg T
 	if err := loader.Bind(prefix, &cfg, defaults...); err != nil {
 		return cfg, err
@@ -117,11 +121,20 @@ func ResolveTyped[T any](loader *Loader, prefix string, defaults ...map[string]a
 	if cfg, ok, err := rootSectionPointer[T](loader, prefix); ok || err != nil {
 		return cfg, err
 	}
+	if loader.hasRoot() {
+		return nil, fmt.Errorf("config: root does not contain section %q", prefix)
+	}
 	var cfg T
 	if err := loader.Bind(prefix, &cfg, defaults...); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+func (l *Loader) hasRoot() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.root != nil
 }
 
 type defaultPropertiesProvider interface {

@@ -9,10 +9,10 @@ import (
 )
 
 func TestHTTPContract(t *testing.T) {
-	contracttest.Run(t,
+	contracttest.Run(t, core.Options(
 		core.ProvideRootConfig[testRootConfig](),
 		restbeego.Module(),
-	)
+	))
 }
 
 func TestAddressInUse(t *testing.T) {

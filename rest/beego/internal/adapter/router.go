@@ -5,7 +5,6 @@ import (
 
 	"github.com/beego/beego/v2/server/web"
 	beecontext "github.com/beego/beego/v2/server/web/context"
-	"go.uber.org/zap"
 
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
@@ -14,12 +13,12 @@ import (
 type beegoRouter struct {
 	reg         *web.ControllerRegister
 	prefix      string
-	logger      *zap.Logger
-	registryLog *zap.Logger
+	logger      logger.Logger
+	registryLog logger.Logger
 	middlewares []httpserver.MiddlewareFunc
 }
 
-func newBeegoRouter(reg *web.ControllerRegister, log *zap.Logger, registryLog *zap.Logger) httpserver.Router {
+func newBeegoRouter(reg *web.ControllerRegister, log logger.Logger, registryLog logger.Logger) httpserver.Router {
 	if registryLog == nil {
 		registryLog = log
 	}
@@ -55,7 +54,7 @@ func (r *beegoRouter) Handle(method, path string, handler httpserver.HandlerFunc
 	})
 
 	httpserver.LogRouteRegistered(r.registryLog, method,
-		zap.String("path", fullPath),
+		logger.String("path", fullPath),
 	)
 }
 

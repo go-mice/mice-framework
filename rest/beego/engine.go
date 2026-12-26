@@ -3,17 +3,16 @@ package restbeego
 import (
 	"net/http"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	"github.com/go-mice/mice-framework/rest/beego/internal/adapter"
 )
 
 func NewEngine(
 	appCfg *config.AppConfig,
-	log *zap.Logger,
+	log logger.Logger,
 	handlers core.HTTPHandlers,
 	checks core.HealthCheckers,
 ) (http.Handler, httpserver.Router, error) {
@@ -23,7 +22,7 @@ func NewEngine(
 func newEngine(
 	appCfg *config.AppConfig,
 	cfg *ServerConfig,
-	log *zap.Logger,
+	log logger.Logger,
 	handlers core.HTTPHandlers,
 	checks core.HealthCheckers,
 	middlewares core.HTTPMiddlewares,

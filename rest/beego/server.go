@@ -8,24 +8,23 @@ import (
 	"net/http"
 	"sync"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type Server struct {
 	cfg        *ServerConfig
 	handler    http.Handler
 	httpServer *http.Server
-	logger     *zap.Logger
+	logger     logger.Logger
 
 	mu        sync.RWMutex
 	boundAddr string
 }
 
-func NewServer(lc lifecycle.Lifecycle, cfg *ServerConfig, handler http.Handler, log *zap.Logger) *Server {
+func NewServer(lc lifecycle.Lifecycle, cfg *ServerConfig, handler http.Handler, log logger.Logger) *Server {
 	httpSrv := httpserver.NewServer(cfg.Addr(), handler, cfg.ReadTimeout, cfg.WriteTimeout, cfg.IdleTimeout)
 
 	srv := &Server{
@@ -36,7 +35,7 @@ func NewServer(lc lifecycle.Lifecycle, cfg *ServerConfig, handler http.Handler, 
 		boundAddr:  cfg.Addr(),
 	}
 
-	serverLog := log.Named("http-server").WithOptions(zap.WithCaller(false))
+	serverLog := log.Named("http-server").WithoutCaller()
 
 	lc.Append(lifecycle.Hook{
 		OnStart: func(ctx context.Context) error {
@@ -50,14 +49,14 @@ func NewServer(lc lifecycle.Lifecycle, cfg *ServerConfig, handler http.Handler, 
 			srv.boundAddr = ln.Addr().String()
 			srv.mu.Unlock()
 
-			serverLog.Info("http server listening",
-				zap.String("addr", ln.Addr().String()),
-				zap.String("mode", cfg.Mode),
+			serverLog.Info(ctx, "http server listening",
+				logger.String("addr", ln.Addr().String()),
+				logger.String("mode", cfg.Mode),
 			)
 
 			go func() {
 				if serveErr := httpSrv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-					serverLog.Error("http server exited unexpectedly", zap.Error(serveErr))
+					serverLog.Error(context.Background(), "http server exited unexpectedly", logger.Error(serveErr))
 				}
 			}()
 			return nil
@@ -67,8 +66,8 @@ func NewServer(lc lifecycle.Lifecycle, cfg *ServerConfig, handler http.Handler, 
 			defer cancel()
 
 			done := core.BeginShutdown(serverLog, "rest-beego/http-server",
-				zap.String("addr", srv.Addr()),
-				zap.Duration("timeout", cfg.ShutdownTimeout),
+				logger.String("addr", srv.Addr()),
+				logger.Duration("timeout", cfg.ShutdownTimeout),
 			)
 			if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 				err = fmt.Errorf("rest/beego: graceful shutdown: %w", err)
