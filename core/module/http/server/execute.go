@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"go.uber.org/zap"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 // CombineMiddleware snapshots the middleware inherited by a new group.
@@ -24,13 +24,13 @@ func Chain(handler HandlerFunc, groups ...[]MiddlewareFunc) HandlerFunc {
 }
 
 // Execute logs handler errors and writes a generic response only if uncommitted.
-func Execute(ctx Context, handler HandlerFunc, written func() bool, path string, log *zap.Logger) {
+func Execute(ctx Context, handler HandlerFunc, written func() bool, path string, log logger.Logger) {
 	if err := handler(ctx); err != nil {
-		log.Error("http handler returned error",
-			zap.String("method", ctx.Request().Method), zap.String("path", path), zap.Error(err))
+		log.Error(ctx.Context(), "http handler returned error",
+			logger.String("method", ctx.Request().Method), logger.String("path", path), logger.Error(err))
 		if !written() {
 			if writeErr := ctx.JSON(http.StatusInternalServerError, ErrorResponse(ctx.RequestID())); writeErr != nil {
-				log.Error("http error response failed", zap.Error(writeErr))
+				log.Error(ctx.Context(), "http error response failed", logger.Error(writeErr))
 			}
 		}
 	}

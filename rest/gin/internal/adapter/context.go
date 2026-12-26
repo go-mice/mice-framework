@@ -1,4 +1,4 @@
-package restgin
+package adapter
 
 import (
 	"context"

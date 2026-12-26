@@ -2,7 +2,9 @@ package logger
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,13 +17,16 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/go-mice/mice-framework/core/config"
-	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	frameworkversion "github.com/go-mice/mice-framework/core/version"
 )
 
 func boolPtr(v bool) *bool { return &v }
 
 func noEnv(string) (string, bool) { return "", false }
+
+func routeRegisteredMessage(method string) string {
+	return fmt.Sprintf("%-7s route registered", strings.ToLower(method))
+}
 
 func TestBuildAddsStacktraceOnlyOnErrorAndAbove(t *testing.T) {
 	cfg := &config.AppConfig{
@@ -40,7 +45,7 @@ func TestBuildAddsStacktraceOnlyOnErrorAndAbove(t *testing.T) {
 	var buf bytes.Buffer
 	enc := zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig())
 	core := zapcore.NewCore(enc, zapcore.AddSync(&buf), zapcore.InfoLevel)
-	wrapped := built.WithOptions(zap.WrapCore(func(zapcore.Core) zapcore.Core {
+	wrapped := unwrapZap(built).WithOptions(zap.WrapCore(func(zapcore.Core) zapcore.Core {
 		return core
 	}))
 
@@ -100,7 +105,7 @@ func TestShouldColorizeRules(t *testing.T) {
 	}
 }
 
-func writeLogsToFile(t *testing.T, cfg *config.AppConfig, tty bool, env func(string) (string, bool), fn func(*zap.Logger)) string {
+func writeLogsToFile(t *testing.T, cfg *config.AppConfig, tty bool, env func(string) (string, bool), fn func(Logger)) string {
 	t.Helper()
 	outPath := filepath.Join(t.TempDir(), "app.log")
 	zapCfg, timeLayout, colorize, err := newZapConfig(cfg, func() bool { return tty }, env)
@@ -113,7 +118,7 @@ func writeLogsToFile(t *testing.T, cfg *config.AppConfig, tty bool, env func(str
 	if err != nil {
 		t.Fatalf("buildFromZapConfig failed: %v", err)
 	}
-	fn(log)
+	fn(wrapZap(log))
 	_ = log.Sync()
 
 	raw, err := os.ReadFile(outPath)
@@ -183,11 +188,11 @@ func TestConsoleColorOutputAndBannerStyling(t *testing.T) {
 			}
 		}
 
-		out := writeLogsToFile(t, cfg, true, noEnv, func(log *zap.Logger) {
-			log.Debug("d")
-			log.Info("i")
-			log.Warn("w")
-			log.Error("e")
+		out := writeLogsToFile(t, cfg, true, noEnv, func(log Logger) {
+			log.Debug(context.Background(), "d")
+			log.Info(context.Background(), "i")
+			log.Warn(context.Background(), "w")
+			log.Error(context.Background(), "e")
 		})
 		if !strings.Contains(out, "\x1b[") {
 			t.Fatalf("expected ANSI color codes in TTY console output, got:\n%s", out)
@@ -209,8 +214,8 @@ func TestConsoleColorOutputAndBannerStyling(t *testing.T) {
 			Name: "plain-test",
 			Log:  config.LogSettings{Level: "debug", Format: "console"},
 		}
-		out := writeLogsToFile(t, cfg, false, noEnv, func(log *zap.Logger) {
-			log.Info("i")
+		out := writeLogsToFile(t, cfg, false, noEnv, func(log Logger) {
+			log.Info(context.Background(), "i")
 		})
 		if strings.Contains(out, "\x1b[") {
 			t.Fatalf("expected no ANSI codes without TTY, got:\n%s", out)
@@ -228,8 +233,8 @@ func TestConsoleColorOutputAndBannerStyling(t *testing.T) {
 			}
 			return "", false
 		}
-		out := writeLogsToFile(t, cfg, true, noColor, func(log *zap.Logger) {
-			log.Info("i")
+		out := writeLogsToFile(t, cfg, true, noColor, func(log Logger) {
+			log.Info(context.Background(), "i")
 		})
 		if strings.Contains(out, "\x1b[") {
 			t.Fatalf("expected no ANSI codes when NO_COLOR is set, got:\n%s", out)
@@ -285,19 +290,19 @@ func TestConsoleColumnAlignmentWithAndWithoutColor(t *testing.T) {
 				Log:  config.LogSettings{Level: "debug", Format: "console", Color: boolPtr(colored)},
 			}
 
-			out := writeLogsToFile(t, cfg, colored, noEnv, func(base *zap.Logger) {
-				coreLog := base.Named("mice-core").WithOptions(zap.WithCaller(false))
-				regLog := base.Named("auto-registry").WithOptions(zap.WithCaller(false))
-				handlerLog := httpserver.HandlerRouteLogger(base, "PingHandler", "v1")
-				httpLog := base.Named("http-server").WithOptions(zap.WithCaller(false))
-				rtLog := base.Named("runtime").WithOptions(zap.WithCaller(false))
+			out := writeLogsToFile(t, cfg, colored, noEnv, func(base Logger) {
+				coreLog := base.Named("mice-core").WithoutCaller()
+				regLog := base.Named("auto-registry").WithoutCaller()
+				handlerLog := base.Named("PingHandler").WithoutCaller().With(String("version", "v1"))
+				httpLog := base.Named("http-server").WithoutCaller()
+				rtLog := base.Named("runtime").WithoutCaller()
 
-				coreLog.Info("core runtime initialized", zap.String("app", "hello-api"))
-				httpserver.LogRouteRegistered(regLog, "GET", zap.String("handler", "HealthLiveHandler"), zap.String("path", "/health/live"))
-				httpserver.LogRouteRegistered(handlerLog, "POST", zap.String("path", "/api/v1/ping"))
-				httpLog.With(zap.String("request_id", "2fe5310063de211a90eba181b07cbebc")).Warn("http request completed", zap.Int("status", 404))
-				rtLog.Info("context started", zap.String("total_time", "2ms"))
-				httpLog.With(zap.String("request_id", "req-short")).Info("plain message without json")
+				coreLog.Info(context.Background(), "core runtime initialized", String("app", "hello-api"))
+				regLog.Info(context.Background(), "get     route registered", String("handler", "HealthLiveHandler"), String("path", "/health/live"))
+				handlerLog.Info(context.Background(), "post    route registered", String("path", "/api/v1/ping"))
+				httpLog.With(String("request_id", "2fe5310063de211a90eba181b07cbebc")).Warn(context.Background(), "http request completed", Int("status", 404))
+				rtLog.Info(context.Background(), "context started", String("total_time", "2ms"))
+				httpLog.With(String("request_id", "req-short")).Info(context.Background(), "plain message without json")
 			})
 
 			lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -343,11 +348,11 @@ func TestConsoleColumnAlignmentWithAndWithoutColor(t *testing.T) {
 			}
 
 			// Verify context width expansion is shared across cloned loggers.
-			out2 := writeLogsToFile(t, cfg, colored, noEnv, func(base *zap.Logger) {
-				a := base.Named("short").WithOptions(zap.WithCaller(false))
-				b := base.Named("very-long-component-name").WithOptions(zap.WithCaller(false))
-				b.With(zap.String("request_id", "1234567890123456789012345678901234567890")).Info("a slightly longer status message here", zap.Int("n", 1))
-				a.Info("short msg", zap.Int("n", 2))
+			out2 := writeLogsToFile(t, cfg, colored, noEnv, func(base Logger) {
+				a := base.Named("short").WithoutCaller()
+				b := base.Named("very-long-component-name").WithoutCaller()
+				b.With(String("request_id", "1234567890123456789012345678901234567890")).Info(context.Background(), "a slightly longer status message here", Int("n", 1))
+				a.Info(context.Background(), "short msg", Int("n", 2))
 			})
 			lines2 := strings.Split(strings.TrimSpace(out2), "\n")
 			if len(lines2) != 2 {
@@ -372,12 +377,12 @@ func TestConsoleMessageFieldSeparation(t *testing.T) {
 	for _, colored := range []bool{false, true} {
 		t.Run(map[bool]string{false: "plain", true: "colored"}[colored], func(t *testing.T) {
 			cfg := &config.AppConfig{Log: config.LogSettings{Level: "info", Format: "console", Color: boolPtr(colored)}}
-			out := writeLogsToFile(t, cfg, colored, noEnv, func(base *zap.Logger) {
-				log := base.Named("mice-core").WithOptions(zap.WithCaller(false))
+			out := writeLogsToFile(t, cfg, colored, noEnv, func(base Logger) {
+				log := base.Named("mice-core").WithoutCaller()
 				for _, message := range messages {
-					log.Info(message, zap.String("component", "core/runtime"))
+					log.Info(context.Background(), message, String("component", "core/runtime"))
 				}
-				log.Info("stopped")
+				log.Info(context.Background(), "stopped")
 			})
 			lines := strings.Split(strings.TrimSpace(out), "\n")
 			if len(lines) != len(messages)+1 {
@@ -418,10 +423,10 @@ func TestRouteRegistrationConsoleSourceWidth(t *testing.T) {
 			cfg := &config.AppConfig{
 				Log: config.LogSettings{Level: "info", Format: "console", Color: boolPtr(colored)},
 			}
-			out := writeLogsToFile(t, cfg, colored, noEnv, func(base *zap.Logger) {
+			out := writeLogsToFile(t, cfg, colored, noEnv, func(base Logger) {
 				for _, tc := range tests {
-					log := httpserver.HandlerRouteLogger(base, tc.name, "v1")
-					httpserver.LogRouteRegistered(log, tc.method, zap.String("path", "/example"))
+					log := base.Named(tc.name).WithoutCaller().With(String("version", "v1"))
+					log.Info(context.Background(), routeRegisteredMessage(tc.method), String("path", "/example"))
 				}
 			})
 			lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -465,8 +470,8 @@ func TestRouteRegistrationConsoleSourceWidth(t *testing.T) {
 func TestJSONRouteLoggerPreservesFullName(t *testing.T) {
 	name := "LongHandlerNameBeyondTwenty"
 	cfg := &config.AppConfig{Log: config.LogSettings{Level: "info", Format: "json"}}
-	out := writeLogsToFile(t, cfg, false, noEnv, func(base *zap.Logger) {
-		httpserver.LogRouteRegistered(httpserver.HandlerRouteLogger(base, name, "v1"), "GET", zap.String("path", "/example"))
+	out := writeLogsToFile(t, cfg, false, noEnv, func(base Logger) {
+		base.Named(name).WithoutCaller().With(String("version", "v1")).Info(context.Background(), routeRegisteredMessage("GET"), String("path", "/example"))
 	})
 	var fields map[string]any
 	if err := json.Unmarshal([]byte(out), &fields); err != nil {
@@ -483,13 +488,13 @@ func TestConsoleContextIdentifierResolutionAndDeduplication(t *testing.T) {
 		Log:  config.LogSettings{Level: "debug", Format: "console", Color: boolPtr(false)},
 	}
 
-	out := writeLogsToFile(t, cfg, false, noEnv, func(base *zap.Logger) {
-		base.Named("http-server").WithOptions(zap.WithCaller(false)).Info("http server listening", zap.String("addr", "127.0.0.1:8080"))
-		base.With(zap.String("request_id", "req-from-with")).Info("handling request", zap.String("method", "GET"))
-		base.Info("queued message processed", zap.String("request_id", "req-from-entry"), zap.String("queue", "ping.events"))
-		base.With(zap.String("context_scope", "order-sync")).Info("syncing batch", zap.Int("count", 3))
-		base.Info("cron tick", zap.String("process", "nightly-cleanup"))
-		base.With(zap.String("context_scope", "bg-job")).Info("overridden by request", zap.String("request_id", "req-wins"))
+	out := writeLogsToFile(t, cfg, false, noEnv, func(base Logger) {
+		base.Named("http-server").WithoutCaller().Info(context.Background(), "http server listening", String("addr", "127.0.0.1:8080"))
+		base.With(String("request_id", "req-from-with")).Info(context.Background(), "handling request", String("method", "GET"))
+		base.Info(context.Background(), "queued message processed", String("request_id", "req-from-entry"), String("queue", "ping.events"))
+		base.With(String("context_scope", "order-sync")).Info(context.Background(), "syncing batch", Int("count", 3))
+		base.Info(context.Background(), "cron tick", String("process", "nightly-cleanup"))
+		base.With(String("context_scope", "bg-job")).Info(context.Background(), "overridden by request", String("request_id", "req-wins"))
 	})
 
 	lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -527,8 +532,8 @@ func TestJSONFormatPreservesRequestIDAndContextScopeFields(t *testing.T) {
 		Log:  config.LogSettings{Level: "info", Format: "json"},
 	}
 
-	out := writeLogsToFile(t, cfg, true, noEnv, func(base *zap.Logger) {
-		base.With(zap.String("request_id", "req-json-1"), zap.String("context_scope", "checkout")).Info("order created")
+	out := writeLogsToFile(t, cfg, true, noEnv, func(base Logger) {
+		base.With(String("request_id", "req-json-1"), String("context_scope", "checkout")).Info(context.Background(), "order created")
 	})
 
 	var entry map[string]any
@@ -576,8 +581,8 @@ func TestDateFormatResolutionConsoleAndJSON(t *testing.T) {
 			Date:   config.LogDateSettings{Format: "time"},
 		},
 	}
-	consoleOut := writeLogsToFile(t, consoleCfg, false, noEnv, func(log *zap.Logger) {
-		log.Named("mice-core").WithOptions(zap.WithCaller(false)).Info("tick")
+	consoleOut := writeLogsToFile(t, consoleCfg, false, noEnv, func(log Logger) {
+		log.Named("mice-core").WithoutCaller().Info(context.Background(), "tick")
 	})
 	firstToken := strings.SplitN(strings.TrimSpace(consoleOut), " ", 2)[0]
 	if _, err := time.Parse("15:04:05.000", firstToken); err != nil {
@@ -592,8 +597,8 @@ func TestDateFormatResolutionConsoleAndJSON(t *testing.T) {
 			Date:   config.LogDateSettings{Format: "2006-01-02 15:04:05"},
 		},
 	}
-	jsonOut := writeLogsToFile(t, jsonCfg, false, noEnv, func(log *zap.Logger) {
-		log.Info("tick")
+	jsonOut := writeLogsToFile(t, jsonCfg, false, noEnv, func(log Logger) {
+		log.Info(context.Background(), "tick")
 	})
 	var entry map[string]any
 	if err := json.Unmarshal(bytes.TrimSpace([]byte(jsonOut)), &entry); err != nil {

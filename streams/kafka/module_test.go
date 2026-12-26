@@ -7,12 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 	streamskafka "github.com/go-mice/mice-framework/streams/kafka"
 )
@@ -47,15 +45,14 @@ streams:
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	var pub streamcontracts.StreamPublisher
 	var checks core.HealthCheckers
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return obsLog }),
+		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		streamskafka.Module(),
 		core.AsStreamConsumer(func() *ordersConsumer { return &ordersConsumer{} }),
 		core.Populate(&pub, &checks),

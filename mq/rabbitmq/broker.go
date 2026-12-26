@@ -10,18 +10,18 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 )
 
 type Engine struct {
 	cfg         *Config
 	consumers   []mqcontracts.QueueConsumer
-	logger      *zap.Logger
-	registryLog *zap.Logger
+	logger      logger.Logger
+	registryLog logger.Logger
 
 	mu       sync.Mutex
 	conn     *amqp.Connection
@@ -31,11 +31,11 @@ type Engine struct {
 	wg       sync.WaitGroup
 }
 
-func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) *Engine {
+func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log logger.Logger) *Engine {
 	eng := &Engine{
 		cfg:         cfg,
-		logger:      log.Named("mq-engine").WithOptions(zap.WithCaller(false)),
-		registryLog: log.Named("auto-registry").WithOptions(zap.WithCaller(false)),
+		logger:      log.Named("mq-engine").WithoutCaller(),
+		registryLog: log.Named("auto-registry").WithoutCaller(),
 	}
 
 	lc.Append(lifecycle.Hook{
@@ -59,11 +59,11 @@ func RegisterConsumers(e *Engine, consumers core.QueueConsumers) {
 			continue
 		}
 		e.consumers = append(e.consumers, consumer)
-		e.registryLog.Info("queue consumer registered",
-			zap.String("engine", "rabbitmq"),
-			zap.String("consumer", resolveConsumerName(consumer)),
-			zap.String("queue", consumer.Queue()),
-			zap.Int("prefetch", e.cfg.PrefetchCount),
+		e.registryLog.Info(context.Background(), "queue consumer registered",
+			logger.String("engine", "rabbitmq"),
+			logger.String("consumer", resolveConsumerName(consumer)),
+			logger.String("queue", consumer.Queue()),
+			logger.Int("prefetch", e.cfg.PrefetchCount),
 		)
 	}
 }
@@ -126,9 +126,9 @@ func (e *Engine) start(ctx context.Context) error {
 		go e.consumeLoop(runCtx, consumer, deliveries)
 	}
 
-	e.logger.Info("rabbitmq mq engine started",
-		zap.Int("consumers", len(e.consumers)),
-		zap.Int("prefetch", e.cfg.PrefetchCount),
+	e.logger.Info(ctx, "rabbitmq mq engine started",
+		logger.Int("consumers", len(e.consumers)),
+		logger.Int("prefetch", e.cfg.PrefetchCount),
 	)
 	return nil
 }
@@ -148,7 +148,7 @@ func (e *Engine) consumeLoop(ctx context.Context, consumer mqcontracts.QueueCons
 	}
 }
 
-func HandleDelivery(ctx context.Context, consumer mqcontracts.QueueConsumer, d amqp.Delivery, requeueOnError bool, log *zap.Logger) {
+func HandleDelivery(ctx context.Context, consumer mqcontracts.QueueConsumer, d amqp.Delivery, requeueOnError bool, log logger.Logger) {
 	headers := make(map[string]string, len(d.Headers))
 	for k, v := range d.Headers {
 		headers[k] = fmt.Sprint(v)
@@ -164,13 +164,13 @@ func HandleDelivery(ctx context.Context, consumer mqcontracts.QueueConsumer, d a
 
 	if err := consumer.Consume(ctx, msg); err != nil {
 		if log != nil {
-			log.Error("queue message nacked",
-				zap.String("engine", "rabbitmq"),
-				zap.String("consumer", resolveConsumerName(consumer)),
-				zap.String("queue", msg.Queue),
-				zap.String("message_id", msg.ID),
-				zap.Bool("requeue", requeueOnError),
-				zap.Error(err),
+			log.Error(ctx, "queue message nacked",
+				logger.String("engine", "rabbitmq"),
+				logger.String("consumer", resolveConsumerName(consumer)),
+				logger.String("queue", msg.Queue),
+				logger.String("message_id", msg.ID),
+				logger.Bool("requeue", requeueOnError),
+				logger.Error(err),
 			)
 		}
 		_ = d.Nack(false, requeueOnError)
@@ -235,8 +235,8 @@ func (e *Engine) stop(ctx context.Context) error {
 	}
 
 	done := core.BeginShutdown(e.logger, "mq-rabbitmq/mq-engine",
-		zap.Int("consumers", len(channels)),
-		zap.Duration("timeout", e.cfg.ShutdownTimeout),
+		logger.Int("consumers", len(channels)),
+		logger.Duration("timeout", e.cfg.ShutdownTimeout),
 	)
 
 	if cancel != nil {

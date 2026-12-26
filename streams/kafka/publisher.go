@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/segmentio/kafka-go"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
@@ -17,7 +17,7 @@ type Publisher struct {
 	writer *kafka.Writer
 }
 
-func NewPublisher(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) *Publisher {
+func NewPublisher(lc lifecycle.Lifecycle, cfg *Config, log logger.Logger) *Publisher {
 	writer := &kafka.Writer{
 		Addr:                   kafka.TCP(cfg.Brokers...),
 		Balancer:               &kafka.LeastBytes{},
@@ -29,7 +29,7 @@ func NewPublisher(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) *Publish
 		},
 	}
 
-	streamLog := log.Named("stream-engine").WithOptions(zap.WithCaller(false))
+	streamLog := log.Named("stream-engine").WithoutCaller()
 	core.RegisterShutdown(lc, streamLog, "streams-kafka/publisher", func(context.Context) error {
 		return writer.Close()
 	})

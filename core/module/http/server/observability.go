@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"go.uber.org/zap"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 // TraceRequest propagates tracing headers and returns fields for request logs.
-func TraceRequest(r *http.Request, responseHeaders http.Header) (string, []zap.Field) {
+func TraceRequest(r *http.Request, responseHeaders http.Header) (string, []logger.Field) {
 	requestID := strings.TrimSpace(r.Header.Get("X-Request-Id"))
 	if requestID == "" {
 		var b [16]byte
@@ -22,30 +22,30 @@ func TraceRequest(r *http.Request, responseHeaders http.Header) (string, []zap.F
 		}
 	}
 	responseHeaders.Set("X-Request-Id", requestID)
-	fields := []zap.Field{zap.String("request_id", requestID)}
+	fields := []logger.Field{logger.String("request_id", requestID)}
 	if traceparent := strings.TrimSpace(r.Header.Get("traceparent")); traceparent != "" {
 		responseHeaders.Set("traceparent", traceparent)
-		fields = append(fields, zap.String("traceparent", traceparent))
+		fields = append(fields, logger.String("traceparent", traceparent))
 	}
 	return requestID, fields
 }
 
 // LogRequestCompleted records the engine-independent access log fields.
-func LogRequestCompleted(log *zap.Logger, r *http.Request, path string, status, bytes int, start time.Time, proxies TrustedProxies) {
-	fields := []zap.Field{
-		zap.String("method", r.Method),
-		zap.String("path", path),
-		zap.Int("status", status),
-		zap.Duration("latency", time.Since(start)),
-		zap.String("client_ip", proxies.ClientIP(r)),
-		zap.Int("bytes", bytes),
+func LogRequestCompleted(log logger.Logger, r *http.Request, path string, status, bytes int, start time.Time, proxies TrustedProxies) {
+	fields := []logger.Field{
+		logger.String("method", r.Method),
+		logger.String("path", path),
+		logger.Int("status", status),
+		logger.Duration("latency", time.Since(start)),
+		logger.String("client_ip", proxies.ClientIP(r)),
+		logger.Int("bytes", bytes),
 	}
 	switch {
 	case status >= http.StatusInternalServerError:
-		log.Error("http request completed", fields...)
+		log.Error(r.Context(), "http request completed", fields...)
 	case status >= http.StatusBadRequest:
-		log.Warn("http request completed", fields...)
+		log.Warn(r.Context(), "http request completed", fields...)
 	default:
-		log.Info("http request completed", fields...)
+		log.Info(r.Context(), "http request completed", fields...)
 	}
 }

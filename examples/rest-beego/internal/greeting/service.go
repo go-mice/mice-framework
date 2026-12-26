@@ -1,17 +1,15 @@
 package greeting
 
-type Config struct {
-	Message string `mapstructure:"message" validate:"required"`
-}
+import appconfig "github.com/go-mice/mice-framework/examples/rest-beego/internal/config"
 
 type Service struct {
-	message string
+	cfg *appconfig.Config
 }
 
-func NewService(cfg Config) *Service {
-	return &Service{message: cfg.Message}
+func NewService(cfg *appconfig.Config) *Service {
+	return &Service{cfg: cfg}
 }
 
 func (s *Service) Greet(name string) string {
-	return s.message + ", " + name
+	return s.cfg.Greeting.Message + ", " + name
 }

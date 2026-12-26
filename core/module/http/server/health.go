@@ -7,9 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 const (
@@ -35,7 +34,7 @@ type ReadinessResponse struct {
 // only logged; the payload carries a generic reason so no secrets leak.
 // Overall status: DOWN (503) if a critical check fails, DEGRADED (200) if only
 // non-critical checks fail, UP (200) otherwise, including with no checkers.
-func Readiness(ctx context.Context, log *zap.Logger, checks []health.HealthChecker) (int, ReadinessResponse) {
+func Readiness(ctx context.Context, log logger.Logger, checks []health.HealthChecker) (int, ReadinessResponse) {
 	ctx, cancel := context.WithTimeout(ctx, ReadinessTimeout)
 	defer cancel()
 
@@ -89,7 +88,7 @@ func Readiness(ctx context.Context, log *zap.Logger, checks []health.HealthCheck
 			response.Checks[name] = ComponentHealth{Status: StatusUp}
 			continue
 		}
-		log.Error("readiness check failed", zap.String("check", name), zap.Bool("critical", r.critical), zap.Error(r.err))
+		log.Error(ctx, "readiness check failed", logger.String("check", name), logger.Bool("critical", r.critical), logger.Error(r.err))
 		response.Checks[name] = ComponentHealth{Status: StatusDown, Error: "check failed"}
 		if r.critical {
 			response.Status = StatusDown

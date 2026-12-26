@@ -7,9 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type fakeCheck struct {
@@ -25,14 +24,14 @@ func (f fakeCheck) NonCritical() bool               { return f.nonCritical }
 func ok(context.Context) error { return nil }
 
 func TestReadinessNoCheckers(t *testing.T) {
-	code, resp := Readiness(context.Background(), zap.NewNop(), nil)
+	code, resp := Readiness(context.Background(), logger.Nop(), nil)
 	if code != http.StatusOK || resp.Status != StatusUp || resp.Checks != nil {
 		t.Fatalf("got %d %+v", code, resp)
 	}
 }
 
 func TestReadinessCriticalFailureHidesError(t *testing.T) {
-	code, resp := Readiness(context.Background(), zap.NewNop(), []health.HealthChecker{
+	code, resp := Readiness(context.Background(), logger.Nop(), []health.HealthChecker{
 		fakeCheck{name: "db", fn: func(context.Context) error { return errors.New("password=secret") }},
 		fakeCheck{name: "mq", fn: ok},
 	})
@@ -45,7 +44,7 @@ func TestReadinessCriticalFailureHidesError(t *testing.T) {
 }
 
 func TestReadinessNonCriticalDegrades(t *testing.T) {
-	code, resp := Readiness(context.Background(), zap.NewNop(), []health.HealthChecker{
+	code, resp := Readiness(context.Background(), logger.Nop(), []health.HealthChecker{
 		fakeCheck{name: "cache", nonCritical: true, fn: func(context.Context) error { return errors.New("x") }},
 	})
 	if code != http.StatusOK || resp.Status != StatusDegraded || resp.Checks["cache"].Status != StatusDown {
@@ -56,7 +55,7 @@ func TestReadinessNonCriticalDegrades(t *testing.T) {
 func TestReadinessPanicAndTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	code, resp := Readiness(ctx, zap.NewNop(), []health.HealthChecker{
+	code, resp := Readiness(ctx, logger.Nop(), []health.HealthChecker{
 		fakeCheck{name: "boom", fn: func(context.Context) error { panic("x") }},
 		fakeCheck{name: "slow", fn: func(c context.Context) error { <-time.After(time.Minute); return nil }},
 		fakeCheck{name: "dup", fn: ok},

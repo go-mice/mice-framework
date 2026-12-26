@@ -2,10 +2,7 @@ module github.com/go-mice/mice-framework/examples/core-only
 
 go 1.26.12
 
-require (
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
-	go.uber.org/zap v1.27.0
-)
+require github.com/go-mice/mice-framework/core v0.1.0-alpha.3
 
 require (
 	github.com/fsnotify/fsnotify v1.8.0 // indirect
@@ -26,6 +23,7 @@ require (
 	go.uber.org/dig v1.18.0 // indirect
 	go.uber.org/fx v1.23.0 // indirect
 	go.uber.org/multierr v1.10.0 // indirect
+	go.uber.org/zap v1.27.0 // indirect
 	golang.org/x/crypto v0.33.0 // indirect
 	golang.org/x/net v0.34.0 // indirect
 	golang.org/x/sys v0.30.0 // indirect

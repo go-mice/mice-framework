@@ -1,4 +1,4 @@
-package restgin
+package adapter
 
 import (
 	"net/http"
@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
@@ -14,8 +13,8 @@ import (
 
 const contextKeyRequestID = "go_mice_request_id"
 
-func requestObservabilityMiddleware(baseLog *zap.Logger, proxies httpserver.TrustedProxies) gin.HandlerFunc {
-	serverLog := baseLog.Named("http-server").WithOptions(zap.WithCaller(false))
+func requestObservabilityMiddleware(baseLog logger.Logger, proxies httpserver.TrustedProxies) gin.HandlerFunc {
+	serverLog := baseLog.Named("http-server").WithoutCaller()
 
 	return func(gc *gin.Context) {
 		start := time.Now()
@@ -44,21 +43,21 @@ func requestObservabilityMiddleware(baseLog *zap.Logger, proxies httpserver.Trus
 	}
 }
 
-func recoveryMiddleware(baseLog *zap.Logger) gin.HandlerFunc {
-	serverLog := baseLog.Named("http-server").WithOptions(zap.WithCaller(false))
+func recoveryMiddleware(baseLog logger.Logger) gin.HandlerFunc {
+	serverLog := baseLog.Named("http-server").WithoutCaller()
 
 	return func(gc *gin.Context) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				logger.FromContext(gc.Request.Context(), serverLog).Named("http-server").WithOptions(zap.WithCaller(false)).Error("http panic recovered",
-					zap.Any("panic", rec),
-					zap.String("method", gc.Request.Method),
-					zap.String("path", gc.Request.URL.Path),
-					zap.ByteString("stack", debug.Stack()),
+				serverLog.Error(gc.Request.Context(), "http panic recovered",
+					logger.Any("panic", rec),
+					logger.String("method", gc.Request.Method),
+					logger.String("path", gc.Request.URL.Path),
+					logger.ByteString("stack", debug.Stack()),
 				)
 				if !gc.Writer.Written() {
 					if err := httpserver.WriteJSON(gc.Writer, http.StatusInternalServerError, httpserver.ErrorResponse(gc.GetString(contextKeyRequestID))); err != nil {
-						logger.FromContext(gc.Request.Context(), serverLog).Error("http error response failed", zap.Error(err))
+						serverLog.Error(gc.Request.Context(), "http error response failed", logger.Error(err))
 					}
 					gc.Abort()
 					return

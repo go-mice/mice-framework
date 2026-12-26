@@ -38,6 +38,107 @@ start with `github.com/go-mice/mice-framework/`, for example
 `github.com/go-mice/mice-framework/rest/gin`. The previous
 `github.com/go-mice/...` paths are no longer supported.
 
+## Configuration direction
+
+> An application registers exactly one root configuration. The framework
+> loads, validates, and shares that object with all modules.
+
+An application should define one canonical, typed configuration tree. The root
+configuration contains the framework, adapter, and application-specific
+sections through `mapstructure` tags:
+
+```go
+package config
+
+import (
+	coreconfig "github.com/go-mice/mice-framework/core/config"
+	restgin "github.com/go-mice/mice-framework/rest/gin"
+)
+
+type Config struct {
+	App      coreconfig.AppConfig `mapstructure:"app" validate:"required"`
+	Server   restgin.ServerConfig `mapstructure:"server" validate:"required"`
+	Greeting GreetingConfig       `mapstructure:"greeting" validate:"required"`
+}
+
+type GreetingConfig struct {
+	Message string `mapstructure:"message" validate:"required"`
+}
+```
+
+The corresponding YAML remains a single document:
+
+```yaml
+app:
+  name: rest-gin
+  env: prod
+
+server:
+  host: 127.0.0.1
+  port: 8080
+
+greeting:
+  message: "Hello from go-mice rest-gin"
+```
+
+Register the root at application startup:
+
+```go
+func main() {
+	core.Run(
+		core.ProvideRootConfig[config.Config](),
+		restgin.Module(),
+		ping.Module(),
+	)
+}
+```
+
+The framework loads, binds, applies defaults, and validates this root object
+once. Modules receive references to the canonical object or its sections:
+
+```go
+func NewService(cfg *config.Config, log logger.Logger) *Service {
+	return &Service{cfg: cfg, logger: log}
+}
+
+func (s *Service) Ping(ctx context.Context) Response {
+	return Response{
+		App:     s.cfg.App.Name,
+		Env:     s.cfg.App.Env,
+		Message: s.cfg.Greeting.Message,
+	}
+}
+```
+
+Application modules do not register sections independently:
+
+```go
+core.ProvideConfig[GreetingConfig]("greeting")
+```
+
+Configuration belongs to the application dependency graph, not to
+`context.Context`. Context remains reserved for request or operation state such
+as cancellation, deadlines, tracing, request IDs, and contextual logging.
+Services should store references to configuration instead of copying individual
+values into another ad hoc structure.
+
+Application-specific configuration types belong in an application-owned package
+such as `internal/config`, not in the framework's `core/config` package. Shared
+framework or adapter schemas may remain in their corresponding modules, but
+their values must ultimately point into the same canonical root.
+
+The root can contain optional module sections. Use a pointer field when the
+corresponding module is not always installed, and make the module constructor
+fail explicitly if its required section is absent:
+
+```go
+Greeting *GreetingConfig `mapstructure:"greeting"`
+```
+
+Use `ProvideNamedConfig[T]` only for named instances backed by different paths
+in that same root. It resolves references to the registered root and does not
+perform another bind.
+
 ## HTTP handlers
 
 Automatic handlers now implement one registration method instead of

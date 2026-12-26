@@ -1,5 +1,5 @@
 app:
-  name: caca
+  name: rest-gin
   env: prod
   version: 4.2.0
   banner:

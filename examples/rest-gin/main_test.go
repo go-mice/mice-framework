@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
+	appconfig "github.com/go-mice/mice-framework/examples/rest-gin/internal/config"
 	"github.com/go-mice/mice-framework/examples/rest-gin/internal/echo"
 	"github.com/go-mice/mice-framework/examples/rest-gin/internal/ping"
 	restgin "github.com/go-mice/mice-framework/rest/gin"
@@ -37,7 +38,11 @@ func TestFeatureModules(t *testing.T) {
 				t.Fatal(err)
 			}
 			var server *restgin.Server
-			opts := []core.Option{core.WithConfigOptions(config.Options{ConfigDir: dir}), restgin.Module()}
+			opts := []core.Option{
+				core.WithConfigOptions(config.Options{ConfigDir: dir}),
+				core.ProvideRootConfig[appconfig.Config](),
+				restgin.Module(),
+			}
 			if tc.ping {
 				opts = append(opts, ping.Module())
 			}
@@ -96,6 +101,7 @@ func TestExampleClientIPMasking(t *testing.T) {
 		var server *restgin.Server
 		app := core.New(
 			core.WithConfigOptions(config.Options{ConfigDir: os.Getenv("MICE_GIN_CONFIG_DIR")}),
+			core.ProvideRootConfig[appconfig.Config](),
 			restgin.Module(),
 			core.Populate(&server),
 		)

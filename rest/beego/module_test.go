@@ -11,9 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
@@ -23,10 +20,10 @@ import (
 )
 
 type testItemHandler struct {
-	log *zap.Logger
+	log logger.Logger
 }
 
-func newTestItemHandler(log *zap.Logger) *testItemHandler {
+func newTestItemHandler(log logger.Logger) *testItemHandler {
 	return &testItemHandler{log: log}
 }
 
@@ -35,8 +32,7 @@ func (h *testItemHandler) Register(r httpserver.RouteRegistrar) httpserver.Route
 }
 
 func (h *testItemHandler) Handle(ctx httpserver.Context) error {
-	reqLog := logger.FromContext(ctx.Context(), h.log)
-	reqLog.Info("item lookup", zap.String("item_id", ctx.Param("id")))
+	h.log.Info(ctx.Context(), "item lookup", logger.String("item_id", ctx.Param("id")))
 
 	return ctx.JSON(http.StatusOK, map[string]any{
 		"id":         ctx.Param("id"),
@@ -98,13 +94,12 @@ server:
 
 func TestRestBeegoRoutesHealthObservabilityAndRecovery(t *testing.T) {
 	cfgDir := writeTestYAML(t)
-	obsCore, observedLogs := observer.New(zap.InfoLevel)
-	observedLogger := zap.New(obsCore)
+	observedLogger, observedLogs := logger.NewObserver(logger.InfoLevel)
 
 	var srv *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return observedLogger }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restbeego.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
 		core.AsHTTPHandler(newTestPanicHandler),
@@ -121,7 +116,7 @@ func TestRestBeegoRoutesHealthObservabilityAndRecovery(t *testing.T) {
 	if len(routeLogs) != 4 {
 		t.Fatalf("expected 4 'get route registered' logs, got %d", len(routeLogs))
 	}
-	gotRoutes := make(map[string]observer.LoggedEntry, len(routeLogs))
+	gotRoutes := make(map[string]logger.LoggedEntry, len(routeLogs))
 	for _, entry := range routeLogs {
 		ctxMap := entry.ContextMap()
 		if _, hasOwner := ctxMap["owner"]; hasOwner {
@@ -218,12 +213,12 @@ func TestRestBeegoRoutesHealthObservabilityAndRecovery(t *testing.T) {
 
 func TestRestBeegoHealthReadyDegradedAndLifecycle(t *testing.T) {
 	cfgDir := writeTestYAML(t)
-	obsCore, observedLogs := observer.New(zap.ErrorLevel)
+	observedLogger, observedLogs := logger.NewObserver(logger.ErrorLevel)
 
 	var srv *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(obsCore) }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		restbeego.Module(),
 		core.AsHTTPHandler(newTestItemHandler),
 		core.AsHTTPHandler(newTestPanicHandler),

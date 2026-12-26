@@ -7,12 +7,12 @@ import (
 	"strconv"
 
 	"go.uber.org/fx"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 	"github.com/go-mice/mice-framework/core/module/propertysource"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
@@ -68,8 +68,8 @@ func OnStart(fn func(context.Context) error) Option {
 	return OnLifecycle(lifecycle.Hook{OnStart: fn})
 }
 
-func OnStop(component string, fn func(context.Context) error, fields ...zap.Field) Option {
-	return Invoke(func(lc lifecycle.Lifecycle, log *zap.Logger) {
+func OnStop(component string, fn func(context.Context) error, fields ...logger.Field) Option {
+	return Invoke(func(lc lifecycle.Lifecycle, log logger.Logger) {
 		RegisterShutdown(lc, log, component, fn, fields...)
 	})
 }
@@ -185,29 +185,32 @@ func AsHealthChecker(constructor any) Option {
 	}
 }
 
-func ProvideConfig[T any](prefix string, defaults ...map[string]any) Option {
+// ProvideRootConfig binds and validates one application-owned configuration
+// tree. Typed section providers resolve from this value instead of binding
+// their prefixes independently.
+func ProvideRootConfig[T any](defaults ...map[string]any) Option {
 	return Option{
 		fxOpt: fx.Options(
-			fx.Provide(func(loader *config.Loader) (T, error) {
-				return config.BindTyped[T](loader, prefix, defaults...)
+			fx.Supply(config.NewRootBinding[T](defaults...)),
+			fx.Provide(func(loader *config.Loader) (*T, error) {
+				return config.RootTyped[T](loader)
 			}),
-			fx.Invoke(func(T) {}),
+			fx.Invoke(func(*T) {}),
 		),
 	}
 }
 
-// ProvideNamedConfig binds a configuration prefix and provides it under an Fx
-// name, allowing multiple values of the same type.
-func ProvideNamedConfig[T any](name, prefix string, defaults ...map[string]any) Option {
+// ProvideNamedConfig exposes a named section from the canonical root.
+func ProvideNamedConfig[T any](name, prefix string) Option {
 	tag, err := instanceTag("name", name)
 	if err != nil {
 		return Option{fxOpt: fx.Error(err)}
 	}
 	return Option{fxOpt: fx.Options(
-		fx.Provide(fx.Annotate(func(loader *config.Loader) (T, error) {
-			return config.BindTyped[T](loader, prefix, defaults...)
+		fx.Provide(fx.Annotate(func(loader *config.Loader) (*T, error) {
+			return config.ResolveTyped[T](loader, prefix)
 		}, fx.ResultTags(tag))),
-		fx.Invoke(fx.Annotate(func(T) {}, fx.ParamTags(tag))),
+		fx.Invoke(fx.Annotate(func(*T) {}, fx.ParamTags(tag))),
 	)}
 }
 

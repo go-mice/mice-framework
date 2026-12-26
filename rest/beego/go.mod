@@ -5,10 +5,11 @@ go 1.26.12
 require (
 	github.com/beego/beego/v2 v2.3.7
 	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
-	go.uber.org/zap v1.27.0
+	
 )
 
 require (
+	go.uber.org/zap v1.27.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/fsnotify/fsnotify v1.8.0 // indirect

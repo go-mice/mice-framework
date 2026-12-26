@@ -2,27 +2,32 @@ package logger
 
 import (
 	"context"
-
-	"go.uber.org/zap"
 )
 
 type loggerContextKey struct{}
 
-func WithContext(ctx context.Context, log *zap.Logger) context.Context {
+func WithContext(ctx context.Context, log Logger) context.Context {
 	if log == nil {
 		return ctx
 	}
 	return context.WithValue(ctx, loggerContextKey{}, log)
 }
 
-func FromContext(ctx context.Context, fallback *zap.Logger) *zap.Logger {
-	if ctx != nil {
-		if log, ok := ctx.Value(loggerContextKey{}).(*zap.Logger); ok && log != nil {
-			return log
-		}
+func FromContext(ctx context.Context, fallback Logger) Logger {
+	if log, ok := fromContext(ctx); ok {
+		return log
 	}
 	if fallback != nil {
 		return fallback
 	}
-	return zap.NewNop()
+	return Nop()
+}
+
+func fromContext(ctx context.Context) (Logger, bool) {
+	if ctx != nil {
+		if log, ok := ctx.Value(loggerContextKey{}).(Logger); ok && log != nil {
+			return log, true
+		}
+	}
+	return nil, false
 }

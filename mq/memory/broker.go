@@ -10,10 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 )
 
@@ -24,8 +23,8 @@ type queueChannel struct {
 
 type Broker struct {
 	cfg         *Config
-	logger      *zap.Logger
-	registryLog *zap.Logger
+	logger      logger.Logger
+	registryLog logger.Logger
 
 	mu      sync.RWMutex
 	queues  map[string]*queueChannel
@@ -36,17 +35,17 @@ type Broker struct {
 	wg      sync.WaitGroup
 }
 
-func NewBroker(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) *Broker {
+func NewBroker(lc lifecycle.Lifecycle, cfg *Config, log logger.Logger) *Broker {
 	b := &Broker{
 		cfg:         cfg,
-		logger:      log.Named("mq-engine").WithOptions(zap.WithCaller(false)),
-		registryLog: log.Named("auto-registry").WithOptions(zap.WithCaller(false)),
+		logger:      log.Named("mq-engine").WithoutCaller(),
+		registryLog: log.Named("auto-registry").WithoutCaller(),
 		queues:      make(map[string]*queueChannel),
 	}
 
 	lc.Append(lifecycle.Hook{
-		OnStart: func(context.Context) error {
-			return b.start()
+		OnStart: func(ctx context.Context) error {
+			return b.start(ctx)
 		},
 		OnStop: func(ctx context.Context) error {
 			return b.stop(ctx)
@@ -68,16 +67,16 @@ func RegisterConsumers(b *Broker, consumers core.QueueConsumers) {
 			consumer: consumer,
 			ch:       make(chan mqcontracts.QueueMessage, b.cfg.BufferSize),
 		}
-		b.registryLog.Info("queue consumer registered",
-			zap.String("engine", "memory"),
-			zap.String("consumer", resolveConsumerName(consumer)),
-			zap.String("queue", consumer.Queue()),
-			zap.Int("workers", b.cfg.Workers),
+		b.registryLog.Info(context.Background(), "queue consumer registered",
+			logger.String("engine", "memory"),
+			logger.String("consumer", resolveConsumerName(consumer)),
+			logger.String("queue", consumer.Queue()),
+			logger.Int("workers", b.cfg.Workers),
 		)
 	}
 }
 
-func (b *Broker) start() error {
+func (b *Broker) start(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -96,9 +95,9 @@ func (b *Broker) start() error {
 		}
 	}
 
-	b.logger.Info("memory mq engine started",
-		zap.Int("queues", len(b.queues)),
-		zap.Int("workers", b.cfg.Workers),
+	b.logger.Info(ctx, "memory mq engine started",
+		logger.Int("queues", len(b.queues)),
+		logger.Int("workers", b.cfg.Workers),
 	)
 	return nil
 }
@@ -109,12 +108,12 @@ func (b *Broker) workerLoop(ctx context.Context, qc *queueChannel) {
 
 	for msg := range qc.ch {
 		if err := qc.consumer.Consume(ctx, msg); err != nil {
-			b.logger.Error("queue message nacked",
-				zap.String("engine", "memory"),
-				zap.String("consumer", name),
-				zap.String("queue", msg.Queue),
-				zap.String("message_id", msg.ID),
-				zap.Error(err),
+			b.logger.Error(ctx, "queue message nacked",
+				logger.String("engine", "memory"),
+				logger.String("consumer", name),
+				logger.String("queue", msg.Queue),
+				logger.String("message_id", msg.ID),
+				logger.Error(err),
 			)
 		}
 	}
@@ -171,8 +170,8 @@ func (b *Broker) stop(ctx context.Context) error {
 	b.mu.Unlock()
 
 	done := core.BeginShutdown(b.logger, "mq-memory/mq-engine",
-		zap.Int("queues", len(b.queues)),
-		zap.Duration("timeout", b.cfg.ShutdownTimeout),
+		logger.Int("queues", len(b.queues)),
+		logger.Duration("timeout", b.cfg.ShutdownTimeout),
 	)
 
 	waitDone := make(chan struct{})

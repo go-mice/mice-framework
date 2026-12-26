@@ -28,9 +28,9 @@ func defaultProperties() map[string]any {
 }
 
 func NewConfig(loader *config.Loader) (*Config, error) {
-	cfg, err := config.BindTyped[Config](loader, "db.sql", defaultProperties())
-	if err != nil {
-		return nil, err
-	}
-	return &cfg, nil
+	return config.ResolveTyped[Config](loader, "db.sql", defaultProperties())
+}
+
+func (Config) DefaultProperties() map[string]any {
+	return defaultProperties()
 }

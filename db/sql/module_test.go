@@ -11,12 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	dbsql "github.com/go-mice/mice-framework/db/sql"
 )
 
@@ -81,15 +79,14 @@ db:
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	var db *stdsql.DB
 	var checks core.HealthCheckers
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return obsLog }),
+		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		dbsql.Module(),
 		core.Populate(&db, &checks),
 	)

@@ -19,13 +19,13 @@ import (
 
 const defaultTimeLayout = "2006-01-02T15:04:05.000Z0700"
 
-var Module = fx.Module("logger", fx.Provide(NewFx), fx.Invoke(func(*zap.Logger) {}))
+var Module = fx.Module("logger", fx.Provide(NewFx), fx.Invoke(func(Logger) {}))
 
-func Build(cfg *config.AppConfig) (*zap.Logger, error) {
+func Build(cfg *config.AppConfig) (Logger, error) {
 	return buildWithEnv(cfg, stdoutIsTTY, os.LookupEnv)
 }
 
-func buildWithEnv(cfg *config.AppConfig, isTTY func() bool, lookupEnv func(string) (string, bool)) (*zap.Logger, error) {
+func buildWithEnv(cfg *config.AppConfig, isTTY func() bool, lookupEnv func(string) (string, bool)) (Logger, error) {
 	zapCfg, timeLayout, colorize, err := newZapConfig(cfg, isTTY, lookupEnv)
 	if err != nil {
 		return nil, err
@@ -37,7 +37,11 @@ func buildWithEnv(cfg *config.AppConfig, isTTY func() bool, lookupEnv func(strin
 	if cfg.Log.Masking.Enabled != nil && !*cfg.Log.Masking.Enabled {
 		rules = nil
 	}
-	return buildFromZapConfigWithRules(zapCfg, timeLayout, colorize, rules)
+	log, err := buildFromZapConfigWithRules(zapCfg, timeLayout, colorize, rules)
+	if err != nil {
+		return nil, err
+	}
+	return wrapZap(log), nil
 }
 
 func buildFromZapConfig(zapCfg zap.Config, timeLayout string, colorize bool) (*zap.Logger, error) {
@@ -169,7 +173,7 @@ func stdoutIsTTY() bool {
 	return term.IsTerminal(int(os.Stdout.Fd()))
 }
 
-func NewFx(lc fx.Lifecycle, cfg *config.AppConfig) (*zap.Logger, error) {
+func NewFx(lc fx.Lifecycle, cfg *config.AppConfig) (Logger, error) {
 	log, err := Build(cfg)
 	if err != nil {
 		return nil, err
@@ -179,7 +183,7 @@ func NewFx(lc fx.Lifecycle, cfg *config.AppConfig) (*zap.Logger, error) {
 	return log, nil
 }
 
-func registerSync(lc fx.Lifecycle, log *zap.Logger) {
+func registerSync(lc fx.Lifecycle, log Logger) {
 	lc.Append(fx.Hook{
 		OnStop: func(context.Context) error {
 			if err := log.Sync(); err != nil && !isBenignSyncError(err) {

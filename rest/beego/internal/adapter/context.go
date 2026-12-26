@@ -1,4 +1,4 @@
-package restbeego
+package adapter
 
 import (
 	"context"

@@ -1,10 +1,9 @@
-package restgin
+package adapter
 
 import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
@@ -14,12 +13,12 @@ type ginRouter struct {
 	engine      *gin.Engine
 	group       *gin.RouterGroup
 	prefix      string
-	logger      *zap.Logger
-	registryLog *zap.Logger
+	logger      logger.Logger
+	registryLog logger.Logger
 	middlewares []httpserver.MiddlewareFunc
 }
 
-func newGinRouter(engine *gin.Engine, log *zap.Logger, registryLog *zap.Logger) httpserver.Router {
+func newGinRouter(engine *gin.Engine, log logger.Logger, registryLog logger.Logger) httpserver.Router {
 	if registryLog == nil {
 		registryLog = log
 	}
@@ -64,11 +63,11 @@ func (r *ginRouter) Handle(method, path string, handler httpserver.HandlerFunc, 
 
 	r.routes().Handle(method, path, func(gc *gin.Context) {
 		ctx := &ginContext{gc: gc}
-		httpserver.Execute(ctx, finalHandler, gc.Writer.Written, gc.FullPath(), logger.FromContext(gc.Request.Context(), r.logger))
+		httpserver.Execute(ctx, finalHandler, gc.Writer.Written, gc.FullPath(), r.logger)
 	})
 
 	httpserver.LogRouteRegistered(r.registryLog, method,
-		zap.String("path", httpserver.JoinPath(r.prefix, path)),
+		logger.String("path", httpserver.JoinPath(r.prefix, path)),
 	)
 }
 

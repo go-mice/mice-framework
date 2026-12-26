@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
+	appconfig "github.com/go-mice/mice-framework/examples/rest-beego/internal/config"
 	"github.com/go-mice/mice-framework/examples/rest-beego/internal/greeting"
 	"github.com/go-mice/mice-framework/examples/rest-beego/internal/ping"
 	restbeego "github.com/go-mice/mice-framework/rest/beego"
@@ -26,6 +27,7 @@ func TestExampleRoutes(t *testing.T) {
 	var server *restbeego.Server
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: dir}),
+		core.ProvideRootConfig[appconfig.Config](),
 		restbeego.Module(),
 		ping.Module(),
 		greeting.Module(),

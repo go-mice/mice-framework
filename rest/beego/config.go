@@ -40,9 +40,9 @@ func defaultServerProperties() map[string]any {
 }
 
 func NewServerConfig(loader *config.Loader) (*ServerConfig, error) {
-	cfg, err := config.BindTyped[ServerConfig](loader, "server", defaultServerProperties())
-	if err != nil {
-		return nil, err
-	}
-	return &cfg, nil
+	return config.ResolveTyped[ServerConfig](loader, "server", defaultServerProperties())
+}
+
+func (ServerConfig) DefaultProperties() map[string]any {
+	return defaultServerProperties()
 }

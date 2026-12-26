@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"sync"
 
@@ -24,6 +25,14 @@ type Loader struct {
 	validate *validator.Validate
 	profile  string
 	sources  []string
+	root     any
+}
+
+// RootBinding describes the application-owned configuration tree that should
+// be loaded before framework configuration providers are constructed.
+type RootBinding struct {
+	typ  string
+	bind func(*Loader) (any, error)
 }
 
 // NewLoader builds a new configuration Loader applying the strict hierarchy:
@@ -43,12 +52,23 @@ func NewLoader(ctx context.Context, opts Options, sources []propertysource.Prope
 	if err != nil {
 		return nil, err
 	}
+
 	return &Loader{
 		v:        result.Viper,
 		validate: validator.New(validator.WithRequiredStructEnabled()),
 		profile:  result.Profile,
 		sources:  result.Sources,
 	}, nil
+}
+
+// NewRootBinding creates an eager root configuration registration.
+func NewRootBinding[T any](defaults ...map[string]any) *RootBinding {
+	return &RootBinding{
+		typ: reflect.TypeOf((*T)(nil)).Elem().String(),
+		bind: func(loader *Loader) (any, error) {
+			return BindRootTyped[T](loader, defaults...)
+		},
+	}
 }
 
 // Profile returns the active configuration profile (empty if none is active).

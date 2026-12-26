@@ -17,6 +17,12 @@ type instanceConfig struct {
 	Value string `mapstructure:"value" validate:"required"`
 }
 
+type instanceRootConfig struct {
+	App    config.AppConfig `mapstructure:"app"`
+	First  instanceConfig   `mapstructure:"first"`
+	Second instanceConfig   `mapstructure:"second"`
+}
+
 type instanceConsumer struct{ queue string }
 
 func (c *instanceConsumer) Queue() string                                           { return c.queue }
@@ -35,12 +41,13 @@ func TestNamedInstancesAreIsolated(t *testing.T) {
 	var checked bool
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: dir}),
+		core.ProvideRootConfig[instanceRootConfig](),
 		core.ProvideNamedConfig[instanceConfig]("one", "first"),
 		core.ProvideNamedConfig[instanceConfig]("two", "second"),
 		core.ProvideNamedAs[mqcontracts.QueuePublisher]("one", func() *instancePublisher { return &instancePublisher{id: "one"} }),
 		core.ProvideNamedAs[mqcontracts.QueuePublisher]("two", func() *instancePublisher { return &instancePublisher{id: "two"} }),
 		core.Provide(fx.Annotate(
-			func(cfg instanceConfig) *instanceConsumer { return &instanceConsumer{queue: cfg.Value} },
+			func(cfg *instanceConfig) *instanceConsumer { return &instanceConsumer{queue: cfg.Value} },
 			fx.ParamTags(`name:"one"`),
 			fx.As(new(mqcontracts.QueueConsumer)),
 			fx.ResultTags(`group:"queue_consumers_one"`),
@@ -48,8 +55,8 @@ func TestNamedInstancesAreIsolated(t *testing.T) {
 		core.AsQueueConsumerFor("two", func() *instanceConsumer { return &instanceConsumer{queue: "two"} }),
 		core.Invoke(func(in struct {
 			fx.In
-			First            instanceConfig              `name:"one"`
-			Second           instanceConfig              `name:"two"`
+			First            *instanceConfig             `name:"one"`
+			Second           *instanceConfig             `name:"two"`
 			FirstPublisher   mqcontracts.QueuePublisher  `name:"one"`
 			SecondPublisher  mqcontracts.QueuePublisher  `name:"two"`
 			FirstConsumers   []mqcontracts.QueueConsumer `group:"queue_consumers_one"`

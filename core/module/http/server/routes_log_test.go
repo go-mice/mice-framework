@@ -4,19 +4,18 @@ import (
 	"strings"
 	"testing"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 func TestLogRouteRegisteredAlignsVerbs(t *testing.T) {
-	core, logs := observer.New(zap.InfoLevel)
-	log := zap.New(core).Named("auto-registry")
+	log, logs := logger.NewObserver(logger.InfoLevel)
+	log = log.Named("auto-registry")
 
 	for _, method := range []string{"GET", "POST", "DELETE", "PATCH"} {
 		LogRouteRegistered(log, method,
-			zap.String("handler", "H"),
-			zap.String("version", "v1"),
-			zap.String("path", "/x"),
+			logger.String("handler", "H"),
+			logger.String("version", "v1"),
+			logger.String("path", "/x"),
 		)
 	}
 

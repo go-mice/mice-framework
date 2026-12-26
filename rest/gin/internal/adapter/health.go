@@ -1,24 +1,24 @@
-package restgin
+package adapter
 
 import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core/module/health"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
-func registerHealthRoutes(engine *gin.Engine, registryLog *zap.Logger, checks []health.HealthChecker) {
+func registerHealthRoutes(engine *gin.Engine, registryLog logger.Logger, checks []health.HealthChecker) {
 	engine.GET("/health/live", func(gc *gin.Context) {
 		gc.JSON(http.StatusOK, gin.H{
 			"status": "UP",
 		})
 	})
 	httpserver.LogRouteRegistered(registryLog, http.MethodGet,
-		zap.String("handler", "HealthLiveHandler"),
-		zap.String("path", "/health/live"),
+		logger.String("handler", "HealthLiveHandler"),
+		logger.String("path", "/health/live"),
 	)
 
 	engine.GET("/health/ready", func(gc *gin.Context) {
@@ -26,7 +26,7 @@ func registerHealthRoutes(engine *gin.Engine, registryLog *zap.Logger, checks []
 		gc.JSON(status, response)
 	})
 	httpserver.LogRouteRegistered(registryLog, http.MethodGet,
-		zap.String("handler", "HealthReadyHandler"),
-		zap.String("path", "/health/ready"),
+		logger.String("handler", "HealthReadyHandler"),
+		logger.String("path", "/health/ready"),
 	)
 }

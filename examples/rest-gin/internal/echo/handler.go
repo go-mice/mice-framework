@@ -3,17 +3,15 @@ package echo
 import (
 	"net/http"
 
-	"go.uber.org/zap"
-
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type EchoHandler struct {
-	logger *zap.Logger
+	logger logger.Logger
 }
 
-func NewEchoHandler(log *zap.Logger) *EchoHandler {
+func NewEchoHandler(log logger.Logger) *EchoHandler {
 	return &EchoHandler{logger: log}
 }
 
@@ -22,8 +20,6 @@ func (h *EchoHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegi
 }
 
 func (h *EchoHandler) Handle(ctx httpserver.Context) error {
-	reqLog := logger.FromContext(ctx.Context(), h.logger)
-
 	var body struct {
 		Text string `json:"text"`
 	}
@@ -34,7 +30,7 @@ func (h *EchoHandler) Handle(ctx httpserver.Context) error {
 		})
 	}
 
-	reqLog.Info("echoing payload", zap.Int("bytes", len(body.Text)))
+	h.logger.Info(ctx.Context(), "echoing payload", logger.Int("bytes", len(body.Text)))
 	return ctx.JSON(http.StatusOK, map[string]any{
 		"echo":       body.Text,
 		"request_id": ctx.RequestID(),

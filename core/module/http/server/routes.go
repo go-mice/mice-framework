@@ -1,13 +1,14 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"reflect"
 	"regexp"
 	"strings"
 
-	"go.uber.org/zap"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 // routeVerbWidth fits the longest standard HTTP method (CONNECT, OPTIONS).
@@ -21,8 +22,8 @@ func RouteRegisteredMessage(method string) string {
 
 // LogRouteRegistered emits the aligned route registration message with the
 // structured fields (handler, version, path, ...) kept at the end.
-func LogRouteRegistered(log *zap.Logger, method string, fields ...zap.Field) {
-	log.Info(RouteRegisteredMessage(method), fields...)
+func LogRouteRegistered(log logger.Logger, method string, fields ...logger.Field) {
+	log.Info(context.Background(), RouteRegisteredMessage(method), fields...)
 }
 
 // HandlerName returns the handler's explicit name or its concrete type name.
@@ -46,9 +47,9 @@ func HandlerName(handler HTTPHandler) string {
 }
 
 // HandlerRouteLogger uses the handler name as the registration log origin.
-func HandlerRouteLogger(log *zap.Logger, name, version string) *zap.Logger {
-	return log.Named(name).WithOptions(zap.WithCaller(false)).With(
-		zap.String("version", version),
+func HandlerRouteLogger(log logger.Logger, name, version string) logger.Logger {
+	return log.Named(name).WithoutCaller().With(
+		logger.String("version", version),
 	)
 }
 

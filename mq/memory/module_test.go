@@ -6,11 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 	mqmemory "github.com/go-mice/mice-framework/mq/memory"
 )
@@ -30,8 +28,7 @@ func (c *testQueueConsumer) Consume(_ context.Context, msg mqcontracts.QueueMess
 }
 
 func TestMemoryMQPublishConsumeErrorAndDrain(t *testing.T) {
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	received := make(chan mqcontracts.QueueMessage, 1)
 	failed := make(chan mqcontracts.QueueMessage, 1)
@@ -41,7 +38,7 @@ func TestMemoryMQPublishConsumeErrorAndDrain(t *testing.T) {
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return obsLog }),
+		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		mqmemory.Module(),
 		core.AsQueueConsumer(func() *testQueueConsumer {
 			return &testQueueConsumer{queue: "emails", ch: received}

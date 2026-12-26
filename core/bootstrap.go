@@ -13,8 +13,6 @@ import (
 
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
 
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
@@ -23,6 +21,7 @@ import (
 	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
+	"github.com/go-mice/mice-framework/core/version"
 )
 
 type bootTiming struct {
@@ -32,9 +31,9 @@ type bootTiming struct {
 
 type bootEventLogger struct {
 	inner       fxevent.Logger
-	runtimeLog  *zap.Logger
-	startupLog  *zap.Logger
-	routeLog    *zap.Logger
+	runtimeLog  logger.Logger
+	startupLog  logger.Logger
+	routeLog    logger.Logger
 	timing      *bootTiming
 	routeMu     sync.Mutex
 	routeErrors map[string]struct{}
@@ -62,7 +61,7 @@ func (l *bootEventLogger) LogEvent(event fxevent.Event) {
 			if addr, ok := opErr.Addr.(*net.TCPAddr); ok && addr != nil && addr.Port > 0 && addr.Port <= 65535 {
 				message = fmt.Sprintf("cannot start: port %d is already in use; stop the other service or configure a different port", addr.Port)
 			}
-			l.startupLog.Error(message)
+			l.startupLog.Error(context.Background(), message)
 			return
 		}
 	case *fxevent.RollingBack:
@@ -83,9 +82,10 @@ func (l *bootEventLogger) LogEvent(event fxevent.Event) {
 	l.inner.LogEvent(event)
 
 	if e, ok := event.(*fxevent.Started); ok && e.Err == nil {
-		l.runtimeLog.Info("context started",
-			zap.Duration("context_time", time.Since(l.timing.contextStart).Round(time.Millisecond)),
-			zap.Duration("total_time", time.Since(l.timing.runStart).Round(time.Millisecond)),
+		l.runtimeLog.Info(context.Background(), "context started",
+			logger.Duration("context_time", time.Since(l.timing.contextStart).Round(time.Millisecond)),
+			logger.Duration("total_time", time.Since(l.timing.runStart).Round(time.Millisecond)),
+			logger.String("mice_version", version.Version),
 		)
 	}
 }
@@ -109,7 +109,7 @@ func (l *bootEventLogger) logRouteConfigError(err *httpserver.RouteConfigError) 
 		return
 	}
 	l.routeErrors[key] = struct{}{}
-	l.routeLog.Named(err.HandlerName).Error(err.Error())
+	l.routeLog.Named(err.HandlerName).Error(context.Background(), err.Error())
 }
 
 func addressInUse(err error) *net.OpError {
@@ -137,34 +137,28 @@ func coreModule() fx.Option {
 				collectStreamConsumers,
 				collectQueueConsumers,
 			),
-			fx.Invoke(func(lc lifecycle.Lifecycle, cfg *config.AppConfig, log *zap.Logger, loader *config.Loader) {
+			fx.Invoke(func(lc lifecycle.Lifecycle, cfg *config.AppConfig, log logger.Logger, loader *config.Loader) {
 				PrintBanner(os.Stdout, cfg, loader.Profile())
-				coreLog := log.Named("mice-core").WithOptions(zap.WithCaller(false))
-				coreLog.Info("core runtime initialized",
-					zap.String("app", cfg.Name),
-					zap.String("env", cfg.Env),
-					zap.String("version", cfg.Version),
-					zap.String("log_level", cfg.Log.Level),
+				coreLog := log.Named("mice-core").WithoutCaller()
+				coreLog.Info(context.Background(), "core runtime initialized",
+					logger.String("app", cfg.Name),
+					logger.String("env", cfg.Env),
+					logger.String("version", cfg.Version),
+					logger.String("log_level", cfg.Log.Level),
+					logger.String("mice_version", version.Version),
 				)
 				RegisterShutdown(lc, coreLog, "core/runtime", func(context.Context) error {
 					return nil
 				})
 			}),
 		),
-		fx.WithLogger(func(log *zap.Logger, cfg *config.AppConfig, timing *bootTiming) fxevent.Logger {
-			zl := &fxevent.ZapLogger{Logger: log.Named("fx")}
-			if cfg.Fx.Verbose {
-				zl.UseLogLevel(zapcore.InfoLevel)
-			} else {
-				zl.UseLogLevel(zapcore.DebugLevel)
-			}
+		fx.WithLogger(func(log logger.Logger, cfg *config.AppConfig, timing *bootTiming) fxevent.Logger {
 			return &bootEventLogger{
-				inner:      zl,
-				runtimeLog: log.Named("runtime").WithOptions(zap.WithCaller(false)),
-				startupLog: log.Named("runtime").WithOptions(
-					zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
-				routeLog: log.WithOptions(zap.WithCaller(false), zap.AddStacktrace(zapcore.FatalLevel+1)),
-				timing:   timing,
+				inner:      logger.NewFxEventLogger(log, cfg.Fx.Verbose),
+				runtimeLog: log.Named("runtime").WithoutCaller(),
+				startupLog: log.Named("runtime").WithoutCaller().WithoutStacktrace(),
+				routeLog:   log.WithoutCaller().WithoutStacktrace(),
+				timing:     timing,
 			}
 		}),
 	)

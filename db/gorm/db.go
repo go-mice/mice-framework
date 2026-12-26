@@ -6,16 +6,17 @@ import (
 	"strings"
 
 	"github.com/glebarez/sqlite"
-	"go.uber.org/zap"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
-func NewDB(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) (*gorm.DB, error) {
+func NewDB(lc lifecycle.Lifecycle, cfg *Config, log logger.Logger) (*gorm.DB, error) {
 	dialector, err := resolveDialector(cfg)
 	if err != nil {
 		return nil, err
@@ -37,17 +38,17 @@ func NewDB(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger) (*gorm.DB, erro
 	sqlDB.SetMaxIdleConns(cfg.MaxIdleConns)
 	sqlDB.SetConnMaxLifetime(cfg.ConnMaxLifetime)
 
-	poolLog := log.Named("db-pool").WithOptions(zap.WithCaller(false))
-	poolLog.Info("gorm connection pool configured",
-		zap.String("driver", cfg.Driver),
-		zap.String("log_level", cfg.LogLevel),
-		zap.Int("max_open_conns", cfg.MaxOpenConns),
-		zap.Int("max_idle_conns", cfg.MaxIdleConns),
+	poolLog := log.Named("db-pool").WithoutCaller()
+	poolLog.Info(context.Background(), "gorm connection pool configured",
+		logger.String("driver", cfg.Driver),
+		logger.String("log_level", cfg.LogLevel),
+		logger.Int("max_open_conns", cfg.MaxOpenConns),
+		logger.Int("max_idle_conns", cfg.MaxIdleConns),
 	)
 
 	core.RegisterShutdown(lc, poolLog, "db-gorm/db-pool", func(context.Context) error {
 		return sqlDB.Close()
-	}, zap.String("driver", cfg.Driver))
+	}, logger.String("driver", cfg.Driver))
 
 	return db, nil
 }

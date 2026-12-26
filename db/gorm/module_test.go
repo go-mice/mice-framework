@@ -7,13 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 	"gorm.io/gorm"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	dbgorm "github.com/go-mice/mice-framework/db/gorm"
 )
 
@@ -44,15 +43,14 @@ db:
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	var db *gorm.DB
 	var checks core.HealthCheckers
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return obsLog }),
+		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		dbgorm.Module(),
 		core.Populate(&db, &checks),
 	)

@@ -16,14 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 // RunAddressInUse checks startup failure and rollback for an HTTP adapter.
@@ -40,12 +38,11 @@ func RunAddressInUse(t *testing.T, module core.Option) {
 	if err := os.WriteFile(filepath.Join(dir, "application.yaml"), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	obsCore, logs := observer.New(zap.DebugLevel)
-	observedLogger := zap.New(obsCore, zap.AddStacktrace(zap.ErrorLevel))
+	observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 	stopped := false
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: dir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return observedLogger }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.Module("rollback-test", core.OnLifecycle(lifecycle.Hook{
 			OnStart: func(context.Context) error { return nil },
 			OnStop: func(context.Context) error {
@@ -67,7 +64,7 @@ func RunAddressInUse(t *testing.T, module core.Option) {
 	if !stopped {
 		t.Fatal("previously started component was not stopped during rollback")
 	}
-	errorLogs := logs.FilterLevelExact(zap.ErrorLevel).All()
+	errorLogs := logs.FilterLevelExact(logger.ErrorLevel).All()
 	if len(errorLogs) != 1 {
 		t.Fatalf("expected one error log, got %+v", errorLogs)
 	}
@@ -184,12 +181,12 @@ server:
 	if err := os.WriteFile(filepath.Join(dir, "application.yaml"), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	obsCore, logs := observer.New(zap.InfoLevel)
+	observedLogger, logs := logger.NewObserver(logger.InfoLevel)
 	var router httpserver.Router
 	var engine http.Handler
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: dir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(obsCore) }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		module,
 		core.AsHTTPHandler(func() httpserver.HTTPHandler { return &handler{path: "/auto", method: http.MethodGet} }),
 		core.AsHTTPHandler(func() httpserver.HTTPHandler {
@@ -222,7 +219,7 @@ server:
 		{"/webhook", "POST", "WebhookHandler", "WebhookHandler", ""},
 		{"/group/manual", "GET", "router", "", ""},
 	} {
-		entries := logs.FilterMessage(httpserver.RouteRegisteredMessage(tc.method)).FilterField(zap.String("path", tc.path)).All()
+		entries := logs.FilterMessage(httpserver.RouteRegisteredMessage(tc.method)).FilterField("path", tc.path).All()
 		if len(entries) != 1 {
 			t.Errorf("%s: expected one registration log, got %d", tc.path, len(entries))
 			continue
@@ -350,10 +347,10 @@ server:
 		t.Errorf("unexpected trusted proxy handling: %v", seen)
 	}
 
-	invalidCore, invalidLogs := observer.New(zap.DebugLevel)
+	invalidLogger, invalidLogs := logger.NewObserver(logger.DebugLevel)
 	invalidApp := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: dir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(invalidCore) }),
+		core.Decorate(func(logger.Logger) logger.Logger { return invalidLogger }),
 		module,
 		core.AsHTTPHandler(func() httpserver.HTTPHandler { return &invalidHandler{} }),
 	)
@@ -363,7 +360,7 @@ server:
 	if !errors.As(err, &routeErr) || routeErr.Error() != wantRouteError {
 		t.Errorf("invalid version startup error = %v", err)
 	}
-	errorLogs := invalidLogs.FilterLevelExact(zap.ErrorLevel).All()
+	errorLogs := invalidLogs.FilterLevelExact(logger.ErrorLevel).All()
 	if len(errorLogs) != 1 {
 		t.Fatalf("invalid version error logs = %+v, want exactly one", errorLogs)
 	}

@@ -25,6 +25,60 @@ type contextPropertySource struct {
 	seen *context.Context
 }
 
+type rootFeatureConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Message string `mapstructure:"message" validate:"required"`
+}
+
+func (rootFeatureConfig) DefaultProperties() map[string]any {
+	return map[string]any{
+		"enabled": true,
+		"message": "default message",
+	}
+}
+
+type rootApplicationConfig struct {
+	App     config.AppConfig  `mapstructure:"app"`
+	Feature rootFeatureConfig `mapstructure:"feature"`
+}
+
+func TestRootConfigProvidesCanonicalSectionReferences(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(
+		filepath.Join(dir, "application.yaml"),
+		[]byte("app:\n  name: root-test\nfeature:\n  message: configured\n"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	loader, err := config.NewLoader(context.Background(), config.Options{ConfigDir: dir}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := config.BindRootTyped[rootApplicationConfig](loader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := config.ResolveTyped[config.AppConfig](loader, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	feature, err := config.ResolveTyped[rootFeatureConfig](loader, "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app != &root.App || feature != &root.Feature {
+		t.Fatal("resolved sections must reference the canonical root")
+	}
+	feature.Message = "mutated"
+	if root.Feature.Message != "mutated" || !root.Feature.Enabled {
+		t.Fatalf("unexpected root state: %+v", root.Feature)
+	}
+	if root.App.Env != "local" || root.App.Log.Level != "info" {
+		t.Fatalf("nested framework defaults were not applied: %+v", root.App)
+	}
+}
+
 func (s *contextPropertySource) Name() string { return s.name }
 func (s *contextPropertySource) Load(ctx context.Context) (map[string]any, error) {
 	*s.seen = ctx

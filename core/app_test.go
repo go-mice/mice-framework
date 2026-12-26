@@ -12,12 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	"github.com/go-mice/mice-framework/core/module/propertysource"
 	"github.com/go-mice/mice-framework/core/version"
 )
@@ -25,10 +23,10 @@ import (
 func TestAddressInUseReportsRollbackFailure(t *testing.T) {
 	stopErr := errors.New("cleanup failed")
 	listenErr := &net.OpError{Op: "listen", Net: "tcp", Err: syscall.EADDRINUSE}
-	obsCore, logs := observer.New(zap.DebugLevel)
+	observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(obsCore) }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.Module("started", core.OnLifecycle(lifecycle.Hook{
 			OnStart: func(context.Context) error { return nil },
 			OnStop:  func(context.Context) error { return stopErr },
@@ -57,10 +55,10 @@ func TestAddressInUseMessage(t *testing.T) {
 		{"missing address", nil, "cannot start: port already in use; stop the other service or configure a different port"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			obsCore, logs := observer.New(zap.DebugLevel)
+			observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 			app := core.New(
 				core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
-				core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(obsCore) }),
+				core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 				core.OnStart(func(context.Context) error {
 					return &net.OpError{Op: "listen", Net: "tcp", Addr: tc.addr, Err: syscall.EADDRINUSE}
 				}),
@@ -71,7 +69,7 @@ func TestAddressInUseMessage(t *testing.T) {
 			if err := app.Start(context.Background()); !errors.Is(err, syscall.EADDRINUSE) {
 				t.Fatalf("unexpected start error: %v", err)
 			}
-			entries := logs.FilterLevelExact(zap.ErrorLevel).All()
+			entries := logs.FilterLevelExact(logger.ErrorLevel).All()
 			if len(entries) != 1 || entries[0].Message != tc.want || len(entries[0].Context) != 0 {
 				t.Fatalf("unexpected error logs: %+v", entries)
 			}
@@ -81,10 +79,10 @@ func TestAddressInUseMessage(t *testing.T) {
 
 func TestOtherStartupErrorsRemainVisible(t *testing.T) {
 	want := errors.New("startup failure")
-	obsCore, logs := observer.New(zap.DebugLevel)
+	observedLogger, logs := logger.NewObserver(logger.DebugLevel)
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: t.TempDir()}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return zap.New(obsCore) }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.OnStart(func(context.Context) error { return want }),
 	)
 	if err := app.Err(); err != nil {
@@ -102,6 +100,11 @@ func TestOtherStartupErrorsRemainVisible(t *testing.T) {
 
 type testConfig struct {
 	Greeting string `mapstructure:"greeting" validate:"required"`
+}
+
+type testRootConfig struct {
+	App    config.AppConfig `mapstructure:"app"`
+	Custom testConfig       `mapstructure:"custom"`
 }
 
 type mapPropertySource struct {
@@ -128,7 +131,7 @@ func TestCoreFxFailFastOnInvalidConfig(t *testing.T) {
 	}
 }
 
-func TestCoreFxPropertySourceAndProvideConfig(t *testing.T) {
+func TestCoreFxPropertySourceAndRootConfig(t *testing.T) {
 	cfgDir := t.TempDir()
 	yamlPath := filepath.Join(cfgDir, "application.yaml")
 	if err := os.WriteFile(yamlPath, []byte("app:\n  name: fx-demo\n  log:\n    level: info\n    format: json\ncustom:\n  greeting: from-yaml\n"), 0o600); err != nil {
@@ -137,7 +140,7 @@ func TestCoreFxPropertySourceAndProvideConfig(t *testing.T) {
 
 	t.Setenv("CUSTOM_GREETING", "from-env")
 
-	var resolved testConfig
+	var resolved *testRootConfig
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
 		core.AsPropertySource(func() propertysource.PropertySource {
@@ -145,7 +148,7 @@ func TestCoreFxPropertySourceAndProvideConfig(t *testing.T) {
 				values: map[string]any{"custom.greeting": "from-property-source"},
 			}
 		}),
-		core.ProvideConfig[testConfig]("custom"),
+		core.ProvideRootConfig[testRootConfig](),
 		core.Populate(&resolved),
 	)
 	if err := app.Err(); err != nil {
@@ -161,8 +164,8 @@ func TestCoreFxPropertySourceAndProvideConfig(t *testing.T) {
 		t.Fatalf("app.Stop failed: %v", err)
 	}
 
-	if resolved.Greeting != "from-property-source" {
-		t.Fatalf("expected greeting %q, got %q", "from-property-source", resolved.Greeting)
+	if resolved.Custom.Greeting != "from-property-source" {
+		t.Fatalf("expected greeting %q, got %q", "from-property-source", resolved.Custom.Greeting)
 	}
 }
 
@@ -217,12 +220,11 @@ func TestCoreRuntimeInitializedAndShutdownOrder(t *testing.T) {
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observedLogs := observer.New(zap.InfoLevel)
-	observedLogger := zap.New(obsCore)
+	observedLogger, observedLogs := logger.NewObserver(logger.InfoLevel)
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir, Profile: "eu"}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return observedLogger }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.AsPropertySource(func() propertysource.PropertySource {
 			return &mapPropertySource{values: map[string]any{}}
 		}),
@@ -294,12 +296,11 @@ func TestCoreFxVerboseEmitsFxLogs(t *testing.T) {
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observedLogs := observer.New(zap.InfoLevel)
-	observedLogger := zap.New(obsCore)
+	observedLogger, observedLogs := logger.NewObserver(logger.InfoLevel)
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return observedLogger }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 	)
 	if err := app.Err(); err != nil {
 		t.Fatalf("core.New failed: %v", err)
@@ -325,13 +326,12 @@ func TestContextStartedTimingLogsWithoutPerHookDuplicates(t *testing.T) {
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observedLogs := observer.New(zap.InfoLevel)
-	observedLogger := zap.New(obsCore)
+	observedLogger, observedLogs := logger.NewObserver(logger.InfoLevel)
 
 	started := false
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return observedLogger }),
+		core.Decorate(func(logger.Logger) logger.Logger { return observedLogger }),
 		core.OnStart(func(context.Context) error {
 			started = true
 			return nil

@@ -3,29 +3,24 @@ package task
 import (
 	"context"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core"
-	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
+	appconfig "github.com/go-mice/mice-framework/examples/core-only/internal/config"
 )
 
-type GreetingConfig struct {
-	Message string `mapstructure:"message" validate:"required"`
-}
-
-func runTask(lc lifecycle.Lifecycle, shutdowner lifecycle.Shutdowner, cfg *config.AppConfig, greeting GreetingConfig, log *zap.Logger) {
-	taskLog := log.Named("core-task").WithOptions(zap.WithCaller(false))
+func runTask(lc lifecycle.Lifecycle, shutdowner lifecycle.Shutdowner, cfg *appconfig.Config, log logger.Logger) {
+	taskLog := log.Named("core-task").WithoutCaller()
 
 	lc.Append(lifecycle.Hook{
-		OnStart: func(context.Context) error {
-			taskLog.Info("startup task executed",
-				zap.String("app", cfg.Name),
-				zap.String("message", greeting.Message),
+		OnStart: func(ctx context.Context) error {
+			taskLog.Info(ctx, "startup task executed",
+				logger.String("app", cfg.App.Name),
+				logger.String("message", cfg.Greeting.Message),
 			)
 			go func() {
 				if err := shutdowner.Shutdown(); err != nil {
-					taskLog.Error("shutdown request failed", zap.Error(err))
+					taskLog.Error(context.Background(), "shutdown request failed", logger.Error(err))
 				}
 			}()
 			return nil
@@ -38,7 +33,6 @@ func runTask(lc lifecycle.Lifecycle, shutdowner lifecycle.Shutdowner, cfg *confi
 
 func Module() core.Option {
 	return core.Module("startup-task",
-		core.ProvideConfig[GreetingConfig]("greeting"),
 		core.Invoke(runTask),
 	)
 }

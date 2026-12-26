@@ -8,17 +8,17 @@ import (
 	"time"
 
 	"github.com/segmentio/kafka-go"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
 type Engine struct {
 	cfg       *Config
 	consumers []streamcontracts.StreamConsumer
-	logger    *zap.Logger
+	logger    logger.Logger
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -26,9 +26,9 @@ type Engine struct {
 	wg      sync.WaitGroup
 }
 
-func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger, consumers core.StreamConsumers) *Engine {
-	registryLog := log.Named("auto-registry").WithOptions(zap.WithCaller(false))
-	streamLog := log.Named("stream-engine").WithOptions(zap.WithCaller(false))
+func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log logger.Logger, consumers core.StreamConsumers) *Engine {
+	registryLog := log.Named("auto-registry").WithoutCaller()
+	streamLog := log.Named("stream-engine").WithoutCaller()
 
 	active := make([]streamcontracts.StreamConsumer, 0, len(consumers))
 	for _, consumer := range consumers {
@@ -36,11 +36,11 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger, consumers c
 			continue
 		}
 		active = append(active, consumer)
-		registryLog.Info("stream consumer registered",
-			zap.String("engine", "kafka"),
-			zap.String("consumer", resolveConsumerName(consumer)),
-			zap.String("topic", consumer.Topic()),
-			zap.String("group_id", cfg.GroupID),
+		registryLog.Info(context.Background(), "stream consumer registered",
+			logger.String("engine", "kafka"),
+			logger.String("consumer", resolveConsumerName(consumer)),
+			logger.String("topic", consumer.Topic()),
+			logger.String("group_id", cfg.GroupID),
 		)
 	}
 
@@ -51,8 +51,8 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger, consumers c
 	}
 
 	lc.Append(lifecycle.Hook{
-		OnStart: func(context.Context) error {
-			return eng.start()
+		OnStart: func(ctx context.Context) error {
+			return eng.start(ctx)
 		},
 		OnStop: func(ctx context.Context) error {
 			return eng.stop(ctx)
@@ -62,7 +62,7 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, log *zap.Logger, consumers c
 	return eng
 }
 
-func (e *Engine) start() error {
+func (e *Engine) start(ctx context.Context) error {
 	if len(e.consumers) == 0 {
 		return nil
 	}
@@ -91,10 +91,10 @@ func (e *Engine) start() error {
 	}
 	e.mu.Unlock()
 
-	e.logger.Info("kafka stream engine started",
-		zap.Strings("brokers", e.cfg.Brokers),
-		zap.String("group_id", e.cfg.GroupID),
-		zap.Int("consumers", len(e.consumers)),
+	e.logger.Info(ctx, "kafka stream engine started",
+		logger.Strings("brokers", e.cfg.Brokers),
+		logger.String("group_id", e.cfg.GroupID),
+		logger.Int("consumers", len(e.consumers)),
 	)
 	return nil
 }
@@ -109,10 +109,10 @@ func (e *Engine) consumeLoop(ctx context.Context, reader *kafka.Reader, consumer
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 				return
 			}
-			e.logger.Warn("kafka fetch failed",
-				zap.String("consumer", name),
-				zap.String("topic", consumer.Topic()),
-				zap.Error(err),
+			e.logger.Warn(ctx, "kafka fetch failed",
+				logger.String("consumer", name),
+				logger.String("topic", consumer.Topic()),
+				logger.Error(err),
 			)
 			select {
 			case <-ctx.Done():
@@ -138,23 +138,23 @@ func (e *Engine) consumeLoop(ctx context.Context, reader *kafka.Reader, consumer
 		}
 
 		if err := consumer.Consume(ctx, rec); err != nil {
-			e.logger.Error("stream record processing failed",
-				zap.String("consumer", name),
-				zap.String("topic", rec.Topic),
-				zap.Int("partition", rec.Partition),
-				zap.Int64("offset", rec.Offset),
-				zap.Error(err),
+			e.logger.Error(ctx, "stream record processing failed",
+				logger.String("consumer", name),
+				logger.String("topic", rec.Topic),
+				logger.Int("partition", rec.Partition),
+				logger.Int64("offset", rec.Offset),
+				logger.Error(err),
 			)
 			continue
 		}
 
 		if e.cfg.GroupID != "" {
 			if err := reader.CommitMessages(ctx, msg); err != nil && ctx.Err() == nil {
-				e.logger.Error("kafka commit failed",
-					zap.String("consumer", name),
-					zap.String("topic", rec.Topic),
-					zap.Int64("offset", rec.Offset),
-					zap.Error(err),
+				e.logger.Error(ctx, "kafka commit failed",
+					logger.String("consumer", name),
+					logger.String("topic", rec.Topic),
+					logger.Int64("offset", rec.Offset),
+					logger.Error(err),
 				)
 			}
 		}
@@ -174,8 +174,8 @@ func (e *Engine) stop(ctx context.Context) error {
 	}
 
 	done := core.BeginShutdown(e.logger, "streams-kafka/stream-engine",
-		zap.Int("consumers", len(readers)),
-		zap.Duration("timeout", e.cfg.ShutdownTimeout),
+		logger.Int("consumers", len(readers)),
+		logger.Duration("timeout", e.cfg.ShutdownTimeout),
 	)
 
 	if cancel != nil {

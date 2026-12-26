@@ -5,9 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"go.uber.org/zap"
-
 	"github.com/go-mice/mice-framework/core/config"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 func TestEngineModeIsIsolated(t *testing.T) {
@@ -15,7 +14,7 @@ func TestEngineModeIsIsolated(t *testing.T) {
 		mode       string
 		wantHeader bool
 	}{{"debug", true}, {"dev", true}, {"release", false}, {"prod", false}, {"test", false}} {
-		engine, _, err := newEngine(&config.AppConfig{Name: "test"}, &ServerConfig{Mode: tc.mode}, zap.NewNop(), nil, nil, nil)
+		engine, _, err := newEngine(&config.AppConfig{Name: "test"}, &ServerConfig{Mode: tc.mode}, logger.Nop(), nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

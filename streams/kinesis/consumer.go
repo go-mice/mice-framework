@@ -10,10 +10,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kinesis"
 	"github.com/aws/aws-sdk-go-v2/service/kinesis/types"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	streamcontracts "github.com/go-mice/mice-framework/core/module/streams"
 )
 
@@ -21,16 +21,16 @@ type Engine struct {
 	cfg       *Config
 	client    API
 	consumers []streamcontracts.StreamConsumer
-	logger    *zap.Logger
+	logger    logger.Logger
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
 
-func NewEngine(lc lifecycle.Lifecycle, cfg *Config, client API, log *zap.Logger, consumers core.StreamConsumers) *Engine {
-	registryLog := log.Named("auto-registry").WithOptions(zap.WithCaller(false))
-	streamLog := log.Named("stream-engine").WithOptions(zap.WithCaller(false))
+func NewEngine(lc lifecycle.Lifecycle, cfg *Config, client API, log logger.Logger, consumers core.StreamConsumers) *Engine {
+	registryLog := log.Named("auto-registry").WithoutCaller()
+	streamLog := log.Named("stream-engine").WithoutCaller()
 
 	active := make([]streamcontracts.StreamConsumer, 0, len(consumers))
 	for _, consumer := range consumers {
@@ -42,11 +42,11 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, client API, log *zap.Logger,
 		if streamName == "" {
 			streamName = cfg.StreamName
 		}
-		registryLog.Info("stream consumer registered",
-			zap.String("engine", "kinesis"),
-			zap.String("consumer", resolveConsumerName(consumer)),
-			zap.String("stream", streamName),
-			zap.String("region", cfg.Region),
+		registryLog.Info(context.Background(), "stream consumer registered",
+			logger.String("engine", "kinesis"),
+			logger.String("consumer", resolveConsumerName(consumer)),
+			logger.String("stream", streamName),
+			logger.String("region", cfg.Region),
 		)
 	}
 
@@ -58,8 +58,8 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, client API, log *zap.Logger,
 	}
 
 	lc.Append(lifecycle.Hook{
-		OnStart: func(context.Context) error {
-			return eng.start()
+		OnStart: func(ctx context.Context) error {
+			return eng.start(ctx)
 		},
 		OnStop: func(ctx context.Context) error {
 			return eng.stop(ctx)
@@ -69,7 +69,7 @@ func NewEngine(lc lifecycle.Lifecycle, cfg *Config, client API, log *zap.Logger,
 	return eng
 }
 
-func (e *Engine) start() error {
+func (e *Engine) start(ctx context.Context) error {
 	if len(e.consumers) == 0 {
 		return nil
 	}
@@ -84,10 +84,10 @@ func (e *Engine) start() error {
 	}
 	e.mu.Unlock()
 
-	e.logger.Info("kinesis stream engine started",
-		zap.String("region", e.cfg.Region),
-		zap.String("stream", e.cfg.StreamName),
-		zap.Int("consumers", len(e.consumers)),
+	e.logger.Info(ctx, "kinesis stream engine started",
+		logger.String("region", e.cfg.Region),
+		logger.String("stream", e.cfg.StreamName),
+		logger.Int("consumers", len(e.consumers)),
 	)
 	return nil
 }
@@ -129,10 +129,10 @@ func (e *Engine) pollOnce(
 		})
 		if err != nil {
 			if ctx.Err() == nil {
-				e.logger.Warn("kinesis list shards failed",
-					zap.String("consumer", consumerName),
-					zap.String("stream", streamName),
-					zap.Error(err),
+				e.logger.Warn(ctx, "kinesis list shards failed",
+					logger.String("consumer", consumerName),
+					logger.String("stream", streamName),
+					logger.Error(err),
 				)
 			}
 			return
@@ -162,10 +162,10 @@ func (e *Engine) pollOnce(
 		})
 		if err != nil {
 			if ctx.Err() == nil {
-				e.logger.Warn("kinesis get records failed",
-					zap.String("consumer", consumerName),
-					zap.String("shard_id", shardID),
-					zap.Error(err),
+				e.logger.Warn(ctx, "kinesis get records failed",
+					logger.String("consumer", consumerName),
+					logger.String("shard_id", shardID),
+					logger.Error(err),
 				)
 			}
 			continue
@@ -182,11 +182,11 @@ func (e *Engine) pollOnce(
 				Timestamp: aws.ToTime(r.ApproximateArrivalTimestamp),
 			}
 			if err := consumer.Consume(ctx, rec); err != nil {
-				e.logger.Error("kinesis record processing failed",
-					zap.String("consumer", consumerName),
-					zap.String("stream", streamName),
-					zap.String("shard_id", shardID),
-					zap.Error(err),
+				e.logger.Error(ctx, "kinesis record processing failed",
+					logger.String("consumer", consumerName),
+					logger.String("stream", streamName),
+					logger.String("shard_id", shardID),
+					logger.Error(err),
 				)
 			}
 		}
@@ -210,8 +210,8 @@ func (e *Engine) stop(ctx context.Context) error {
 	}
 
 	done := core.BeginShutdown(e.logger, "streams-kinesis/stream-engine",
-		zap.String("stream", e.cfg.StreamName),
-		zap.Duration("timeout", e.cfg.ShutdownTimeout),
+		logger.String("stream", e.cfg.StreamName),
+		logger.Duration("timeout", e.cfg.ShutdownTimeout),
 	)
 
 	cancel()

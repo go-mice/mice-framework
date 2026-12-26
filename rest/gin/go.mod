@@ -5,7 +5,6 @@ go 1.26.12
 require (
 	github.com/gin-gonic/gin v1.10.0
 	github.com/go-mice/mice-framework/core v0.1.0-alpha.3
-	go.uber.org/zap v1.27.0
 )
 
 require (
@@ -48,6 +47,7 @@ require (
 	golang.org/x/text v0.22.0 // indirect
 	google.golang.org/protobuf v1.36.1 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
+	go.uber.org/zap v1.27.0 // indirect
 )
 
 replace github.com/go-mice/mice-framework/core => ../../core

@@ -188,7 +188,7 @@ func TestFxLoggerModule(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "application.yaml"), []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var log *zap.Logger
+	var log Logger
 	app := fx.New(Module,
 		fx.Supply(&config.Options{ConfigDir: dir}),
 		fx.Provide(config.NewFxLoader, config.NewAppConfig),
@@ -203,7 +203,7 @@ func TestFxLoggerModule(t *testing.T) {
 	if err := app.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	log.Info("fx test", zap.String("password", "fx-secret"))
+	log.Info(context.Background(), "fx test", String("password", "fx-secret"))
 	if err := app.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestSyncHook(t *testing.T) {
 		{errors.Join(syscall.EINVAL, syscall.EIO), true},
 	} {
 		sink := &syncSink{err: tc.err}
-		log := zap.New(zapcore.NewCore(zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()), sink, zap.InfoLevel))
+		log := wrapZap(zap.New(zapcore.NewCore(zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()), sink, zap.InfoLevel)))
 		lc := &capturedLifecycle{}
 		registerSync(lc, log)
 		err := lc.hook.OnStop(context.Background())

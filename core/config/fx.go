@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"fmt"
 
 	"go.uber.org/fx"
 
@@ -14,6 +15,7 @@ type LoaderParams struct {
 
 	Options *Options                        `optional:"true"`
 	Sources []propertysource.PropertySource `group:"property_sources"`
+	Root    *RootBinding                    `optional:"true"`
 }
 
 // NewFxLoader constructs a *Loader inside an Uber Fx container.
@@ -22,14 +24,19 @@ func NewFxLoader(params LoaderParams) (*Loader, error) {
 	if params.Options != nil {
 		opts = *params.Options
 	}
-	return NewLoader(context.Background(), opts, params.Sources)
+	loader, err := NewLoader(context.Background(), opts, params.Sources)
+	if err != nil {
+		return nil, err
+	}
+	if params.Root != nil {
+		if _, err := params.Root.bind(loader); err != nil {
+			return nil, fmt.Errorf("config: bind root %s: %w", params.Root.typ, err)
+		}
+	}
+	return loader, nil
 }
 
 // NewAppConfig binds and validates the core "app" configuration section fail-fast.
 func NewAppConfig(loader *Loader) (*AppConfig, error) {
-	cfg, err := BindTyped[AppConfig](loader, "app", defaultAppProperties())
-	if err != nil {
-		return nil, err
-	}
-	return &cfg, nil
+	return ResolveTyped[AppConfig](loader, "app", defaultAppProperties())
 }

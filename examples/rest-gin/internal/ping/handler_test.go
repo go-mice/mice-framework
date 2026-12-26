@@ -4,12 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
-
-	"github.com/go-mice/mice-framework/core/config"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
+	appconfig "github.com/go-mice/mice-framework/examples/rest-gin/internal/config"
 )
 
 type contextMethods interface{ httpserver.Context }
@@ -24,10 +21,13 @@ func (testContext) RequestID() string          { return "req-1" }
 func (testContext) JSON(int, any) error        { return nil }
 
 func TestPingHandlerContextLoggerAndFallback(t *testing.T) {
-	injectedCore, injected := observer.New(zap.DebugLevel)
-	requestCore, request := observer.New(zap.DebugLevel)
-	base := zap.New(injectedCore)
-	handler := NewPingHandler(NewService(&config.AppConfig{}, GreetingConfig{}, base), base)
+	base, injected := logger.NewObserver(logger.DebugLevel)
+	requestLog, request := logger.NewObserver(logger.DebugLevel)
+	service, err := NewService(&appconfig.Config{Greeting: &appconfig.GreetingConfig{}}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewPingHandler(service, base)
 
 	if err := handler.Handle(testContext{ctx: context.Background()}); err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestPingHandlerContextLoggerAndFallback(t *testing.T) {
 		t.Fatal("expected handler and service to use injected fallback logger")
 	}
 
-	ctx := logger.WithContext(context.Background(), zap.New(requestCore).With(zap.String("request_id", "req-1")))
+	ctx := logger.WithContext(context.Background(), requestLog.With(logger.String("request_id", "req-1")))
 	if err := handler.Handle(testContext{ctx: ctx}); err != nil {
 		t.Fatal(err)
 	}

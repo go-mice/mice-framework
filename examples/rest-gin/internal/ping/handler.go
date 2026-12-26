@@ -3,18 +3,16 @@ package ping
 import (
 	"net/http"
 
-	"go.uber.org/zap"
-
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type PingHandler struct {
 	service *Service
-	logger  *zap.Logger
+	logger  logger.Logger
 }
 
-func NewPingHandler(service *Service, log *zap.Logger) *PingHandler {
+func NewPingHandler(service *Service, log logger.Logger) *PingHandler {
 	return &PingHandler{
 		service: service,
 		logger:  log,
@@ -26,8 +24,7 @@ func (h *PingHandler) Register(r httpserver.RouteRegistrar) httpserver.RouteRegi
 }
 
 func (h *PingHandler) Handle(ctx httpserver.Context) error {
-	reqLog := logger.FromContext(ctx.Context(), h.logger)
-	reqLog.Info("handling ping request")
+	h.logger.Info(ctx.Context(), "handling ping request")
 
 	response := h.service.Ping(ctx.Context())
 	return ctx.JSON(http.StatusOK, map[string]any{

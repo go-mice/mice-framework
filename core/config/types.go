@@ -11,6 +11,10 @@ type AppConfig struct {
 	Fx      FxSettings     `mapstructure:"fx"`
 }
 
+func (AppConfig) DefaultProperties() map[string]any {
+	return defaultAppProperties()
+}
+
 type LogSettings struct {
 	Level     string              `mapstructure:"level" validate:"required,oneof=debug info warn error dpanic panic fatal"`
 	Format    string              `mapstructure:"format" validate:"required,oneof=json console"`

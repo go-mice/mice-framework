@@ -8,12 +8,11 @@ import (
 	"testing"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/go-mice/mice-framework/core"
 	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
+	"github.com/go-mice/mice-framework/core/module/logger"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
 	mqrabbitmq "github.com/go-mice/mice-framework/mq/rabbitmq"
 )
@@ -52,8 +51,7 @@ func (c *stubQueueConsumer) Consume(_ context.Context, msg mqcontracts.QueueMess
 }
 
 func TestRabbitMQHandleDeliveryAckAndNack(t *testing.T) {
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	okAck := &stubAcknowledger{}
 	okConsumer := &stubQueueConsumer{queue: "jobs"}
@@ -108,15 +106,14 @@ mq:
 		t.Fatalf("write yaml: %v", err)
 	}
 
-	obsCore, observed := observer.New(zap.InfoLevel)
-	obsLog := zap.New(obsCore)
+	obsLog, observed := logger.NewObserver(logger.InfoLevel)
 
 	var pub mqcontracts.QueuePublisher
 	var checks core.HealthCheckers
 
 	app := core.New(
 		core.WithConfigOptions(config.Options{ConfigDir: cfgDir}),
-		core.Decorate(func(*zap.Logger) *zap.Logger { return obsLog }),
+		core.Decorate(func(logger.Logger) logger.Logger { return obsLog }),
 		mqrabbitmq.Module(),
 		core.AsQueueConsumer(func() *stubQueueConsumer { return &stubQueueConsumer{queue: "invoices"} }),
 		core.Populate(&pub, &checks),

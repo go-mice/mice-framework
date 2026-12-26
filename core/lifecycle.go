@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"go.uber.org/fx"
-	"go.uber.org/zap"
 
 	"github.com/go-mice/mice-framework/core/module/lifecycle"
+	"github.com/go-mice/mice-framework/core/module/logger"
 )
 
 type fxLifecycleAdapter struct {
@@ -37,33 +37,33 @@ func (a *fxShutdownerAdapter) Shutdown() error {
 	return a.shutdowner.Shutdown()
 }
 
-func BeginShutdown(log *zap.Logger, component string, fields ...zap.Field) func(error) {
+func BeginShutdown(log logger.Logger, component string, fields ...logger.Field) func(error) {
 	if log == nil {
-		log = zap.NewNop()
+		log = logger.Nop()
 	}
-	cleanLog := log.WithOptions(zap.WithCaller(false))
+	cleanLog := log.WithoutCaller()
 
 	start := time.Now()
-	startFields := make([]zap.Field, 0, len(fields)+1)
-	startFields = append(startFields, zap.String("component", component))
+	startFields := make([]logger.Field, 0, len(fields)+1)
+	startFields = append(startFields, logger.String("component", component))
 	startFields = append(startFields, fields...)
-	cleanLog.Info("shutting down", startFields...)
+	cleanLog.Info(context.Background(), "shutting down", startFields...)
 
 	return func(err error) {
-		stopFields := []zap.Field{
-			zap.String("component", component),
-			zap.Duration("elapsed", time.Since(start)),
+		stopFields := []logger.Field{
+			logger.String("component", component),
+			logger.Duration("elapsed", time.Since(start)),
 		}
 		if err != nil {
-			stopFields = append(stopFields, zap.Error(err))
-			cleanLog.Error("shutdown failed", stopFields...)
+			stopFields = append(stopFields, logger.Error(err))
+			cleanLog.Error(context.Background(), "shutdown failed", stopFields...)
 			return
 		}
-		cleanLog.Info("stopped", stopFields...)
+		cleanLog.Info(context.Background(), "stopped", stopFields...)
 	}
 }
 
-func WrapStop(log *zap.Logger, component string, fn func(context.Context) error, fields ...zap.Field) func(context.Context) error {
+func WrapStop(log logger.Logger, component string, fn func(context.Context) error, fields ...logger.Field) func(context.Context) error {
 	return func(ctx context.Context) error {
 		done := BeginShutdown(log, component, fields...)
 		var err error
@@ -75,7 +75,7 @@ func WrapStop(log *zap.Logger, component string, fn func(context.Context) error,
 	}
 }
 
-func RegisterShutdown(lc lifecycle.Lifecycle, log *zap.Logger, component string, fn func(context.Context) error, fields ...zap.Field) {
+func RegisterShutdown(lc lifecycle.Lifecycle, log logger.Logger, component string, fn func(context.Context) error, fields ...logger.Field) {
 	lc.Append(lifecycle.Hook{
 		OnStop: WrapStop(log, component, fn, fields...),
 	})
