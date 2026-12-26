@@ -2,10 +2,17 @@ package core
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"sync"
 	"time"
 
 	"go.uber.org/fx"
 
+	"github.com/go-mice/mice-framework/core/config"
 	"github.com/go-mice/mice-framework/core/module/health"
 	httpserver "github.com/go-mice/mice-framework/core/module/http/server"
 	mqcontracts "github.com/go-mice/mice-framework/core/module/mq"
@@ -17,7 +24,13 @@ type Option struct {
 }
 
 type App struct {
-	inner *fx.App
+	inner     *fx.App
+	bootState *bootState
+}
+
+type bootState struct {
+	mu          sync.Mutex
+	errorLogged bool
 }
 
 func (a *App) Err() error {
@@ -33,6 +46,17 @@ func (a *App) Stop(ctx context.Context) error {
 }
 
 func (a *App) Run() {
+	if err := a.inner.Err(); err != nil {
+		if !a.bootState.errorWasLogged() {
+			var configErr *config.Error
+			if errors.As(err, &configErr) {
+				fmt.Fprintf(os.Stderr, "cannot start due to %s\n", configErr)
+			} else {
+				fmt.Fprintf(os.Stderr, "cannot start: %v\n", err)
+			}
+		}
+		os.Exit(1)
+	}
 	a.inner.Run()
 }
 
@@ -57,15 +81,23 @@ func newApp(runStart time.Time, opts ...Option) *App {
 	}
 
 	fxOpts := make([]fx.Option, 0, len(opts)+2)
+	fxOpts = append(fxOpts, fx.Logger(log.New(io.Discard, "", 0)))
+	bootState := &bootState{}
 	fxOpts = append(fxOpts, fx.Supply(&bootTiming{
 		runStart:     runStart,
 		contextStart: contextStart,
-	}))
+	}, bootState))
 	fxOpts = append(fxOpts, coreModule())
 	for _, opt := range opts {
 		if opt.fxOpt != nil {
 			fxOpts = append(fxOpts, opt.fxOpt)
 		}
 	}
-	return &App{inner: fx.New(fxOpts...)}
+	return &App{inner: fx.New(fxOpts...), bootState: bootState}
+}
+
+func (s *bootState) errorWasLogged() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.errorLogged
 }

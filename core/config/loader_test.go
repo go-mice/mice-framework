@@ -399,7 +399,7 @@ app:
 		if err == nil {
 			t.Fatal("expected validation error for invalid app.log.level, got nil")
 		}
-		if !strings.Contains(err.Error(), "validation failed") {
+		if !strings.Contains(err.Error(), "app.log.level (string) must be one of") {
 			t.Fatalf("expected validation error message, got: %v", err)
 		}
 	})
@@ -424,8 +424,42 @@ database:
 		if err == nil {
 			t.Fatal("expected validation error for invalid dbConfig, got nil")
 		}
-		if !strings.Contains(err.Error(), "DSN") || !strings.Contains(err.Error(), "Pool") {
+		if !strings.Contains(err.Error(), "database.dsn (string) is required") ||
+			!strings.Contains(err.Error(), "database.pool (integer) must be at most 100") {
 			t.Fatalf("expected DSN and Pool validation failures, got: %v", err)
+		}
+	})
+
+	t.Run("reports all validation failures together", func(t *testing.T) {
+		type serviceConfig struct {
+			Host string `mapstructure:"host" validate:"required"`
+			Port int    `mapstructure:"port" validate:"gte=1,lte=65535"`
+		}
+		type rootConfig struct {
+			One serviceConfig `mapstructure:"one" validate:"required"`
+			Two serviceConfig `mapstructure:"two" validate:"required"`
+		}
+
+		cfgDir := t.TempDir()
+		writeFile(t, filepath.Join(cfgDir, "application.yaml"), "one:\n  port: 70000\ntwo:\n  port: -1\n")
+		loader, err := config.NewLoader(context.Background(), config.Options{ConfigDir: cfgDir}, nil)
+		if err != nil {
+			t.Fatalf("NewLoader failed unexpectedly: %v", err)
+		}
+
+		_, err = config.BindRootTyped[rootConfig](loader)
+		if err == nil {
+			t.Fatal("expected validation errors")
+		}
+		for _, want := range []string{
+			"one.host (string) is required",
+			"one.port (integer) must be at most 65535",
+			"two.host (string) is required",
+			"two.port (integer) must be at least 1",
+		} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not contain %q", err, want)
+			}
 		}
 	})
 

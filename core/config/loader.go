@@ -35,6 +35,11 @@ type RootBinding struct {
 	bind func(*Loader) (any, error)
 }
 
+type RequiredSection struct {
+	Prefix string
+	Type   reflect.Type
+}
+
 // NewLoader builds a new configuration Loader applying the strict hierarchy:
 // YAML -> profile YAML -> ENV -> PropertySource.
 func NewLoader(ctx context.Context, opts Options, sources []propertysource.PropertySource) (*Loader, error) {

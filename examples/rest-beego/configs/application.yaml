@@ -13,4 +13,4 @@ server:
   include_app_name: true
 
 greeting:
-  message: Hello
+  message: "Hello from go-mice rest-beego"

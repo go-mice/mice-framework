@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/glebarez/sqlite v1.11.0
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.4
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.5
 	gorm.io/driver/postgres v1.5.11
 	gorm.io/gorm v1.25.12
 )

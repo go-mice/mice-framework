@@ -13,9 +13,10 @@ import (
 type LoaderParams struct {
 	fx.In
 
-	Options *Options                        `optional:"true"`
-	Sources []propertysource.PropertySource `group:"property_sources"`
-	Root    *RootBinding
+	Options          *Options                        `optional:"true"`
+	Sources          []propertysource.PropertySource `group:"property_sources"`
+	Root             *RootBinding
+	RequiredSections []RequiredSection `group:"required_config_sections"`
 }
 
 // NewFxLoader constructs a *Loader inside an Uber Fx container.
@@ -28,7 +29,9 @@ func NewFxLoader(params LoaderParams) (*Loader, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := params.Root.bind(loader); err != nil {
+	_, bindErr := params.Root.bind(loader)
+	requirementsErr := loader.ValidateRequiredSections(params.RequiredSections)
+	if err := combineErrors(bindErr, requirementsErr); err != nil {
 		return nil, fmt.Errorf("config: bind root %s: %w", params.Root.typ, err)
 	}
 	return loader, nil

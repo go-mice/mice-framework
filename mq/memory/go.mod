@@ -2,7 +2,7 @@ module github.com/go-mice/mice-framework/mq/memory
 
 go 1.26.12
 
-require github.com/go-mice/mice-framework/core v0.1.0-alpha.4
+require github.com/go-mice/mice-framework/core v0.1.0-alpha.5
 
 require (
 	github.com/fsnotify/fsnotify v1.8.0 // indirect

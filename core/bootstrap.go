@@ -35,11 +35,17 @@ type bootEventLogger struct {
 	startupLog  logger.Logger
 	routeLog    logger.Logger
 	timing      *bootTiming
+	state       *bootState
 	routeMu     sync.Mutex
 	routeErrors map[string]struct{}
 }
 
 func (l *bootEventLogger) LogEvent(event fxevent.Event) {
+	if configErr := configEventError(event); configErr != nil {
+		l.logConfigurationError(configErr)
+		return
+	}
+	l.markErrorLoggedIfPresent(event)
 	switch e := event.(type) {
 	case *fxevent.Run:
 		if routeErr := routeConfigError(e.Err); routeErr != nil {
@@ -98,6 +104,68 @@ func routeConfigError(err error) *httpserver.RouteConfigError {
 	return nil
 }
 
+func configEventError(event fxevent.Event) *config.Error {
+	var err error
+	switch e := event.(type) {
+	case *fxevent.Provided:
+		err = e.Err
+	case *fxevent.Invoked:
+		err = e.Err
+	case *fxevent.Run:
+		err = e.Err
+	case *fxevent.Started:
+		err = e.Err
+	default:
+		return nil
+	}
+	var configErr *config.Error
+	if errors.As(err, &configErr) {
+		return configErr
+	}
+	return nil
+}
+
+func (l *bootEventLogger) logConfigurationError(err *config.Error) {
+	l.routeMu.Lock()
+	defer l.routeMu.Unlock()
+	if l.state == nil {
+		l.state = &bootState{}
+	}
+	l.state.mu.Lock()
+	if l.state.errorLogged {
+		l.state.mu.Unlock()
+		return
+	}
+	l.state.errorLogged = true
+	l.state.mu.Unlock()
+	l.startupLog.Error(context.Background(), "cannot start due to "+err.Error())
+}
+
+func (l *bootEventLogger) markErrorLoggedIfPresent(event fxevent.Event) {
+	var err error
+	switch e := event.(type) {
+	case *fxevent.Provided:
+		err = e.Err
+	case *fxevent.Invoked:
+		err = e.Err
+	case *fxevent.Run:
+		err = e.Err
+	case *fxevent.OnStartExecuted:
+		err = e.Err
+	case *fxevent.Started:
+		err = e.Err
+	}
+	if err == nil {
+		return
+	}
+	if l.state == nil {
+		return
+	}
+	l.state.mu.Lock()
+	l.state.errorLogged = true
+	l.state.mu.Unlock()
+}
+
 func (l *bootEventLogger) logRouteConfigError(err *httpserver.RouteConfigError) {
 	key := err.HandlerName + "\x00" + err.Version
 	l.routeMu.Lock()
@@ -152,13 +220,14 @@ func coreModule() fx.Option {
 				})
 			}),
 		),
-		fx.WithLogger(func(log logger.Logger, cfg *config.AppConfig, timing *bootTiming) fxevent.Logger {
+		fx.WithLogger(func(log logger.Logger, cfg *config.AppConfig, timing *bootTiming, state *bootState) fxevent.Logger {
 			return &bootEventLogger{
 				inner:      logger.NewFxEventLogger(log, cfg.Fx.Verbose),
 				runtimeLog: log.Named("runtime").WithoutCaller(),
 				startupLog: log.Named("runtime").WithoutCaller().WithoutStacktrace(),
 				routeLog:   log.WithoutCaller().WithoutStacktrace(),
 				timing:     timing,
+				state:      state,
 			}
 		}),
 	)

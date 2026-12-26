@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/beego/beego/v2 v2.3.7
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.4
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.5
 	
 )
 

@@ -3,7 +3,7 @@ module github.com/go-mice/mice-framework/db/sql
 go 1.26.12
 
 require (
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.4
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.5
 	github.com/jackc/pgx/v5 v5.7.2
 )
 

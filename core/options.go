@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strconv"
 
@@ -200,6 +201,27 @@ func ProvideRootConfig[T any](defaults ...map[string]any) Option {
 	}
 }
 
+// ProvideConfig resolves a required section from the canonical root
+// configuration. It fails application construction if the section is absent.
+func ProvideConfig[T any](prefix string, defaults ...map[string]any) Option {
+	return Option{
+		fxOpt: fx.Options(
+			fx.Provide(
+				fx.Annotate(
+					func() config.RequiredSection {
+						return config.RequiredSection{Prefix: prefix, Type: reflect.TypeOf((*T)(nil)).Elem()}
+					},
+					fx.ResultTags(`group:"required_config_sections"`),
+				),
+			),
+			fx.Provide(func(loader *config.Loader) (*T, error) {
+				return config.ResolveTyped[T](loader, prefix, defaults...)
+			}),
+			fx.Invoke(func(*T) {}),
+		),
+	}
+}
+
 // ProvideNamedConfig exposes a named section from the canonical root.
 func ProvideNamedConfig[T any](name, prefix string) Option {
 	tag, err := instanceTag("name", name)
@@ -207,6 +229,12 @@ func ProvideNamedConfig[T any](name, prefix string) Option {
 		return Option{fxOpt: fx.Error(err)}
 	}
 	return Option{fxOpt: fx.Options(
+		fx.Provide(fx.Annotate(
+			func() config.RequiredSection {
+				return config.RequiredSection{Prefix: prefix, Type: reflect.TypeOf((*T)(nil)).Elem()}
+			},
+			fx.ResultTags(`group:"required_config_sections"`),
+		)),
 		fx.Provide(fx.Annotate(func(loader *config.Loader) (*T, error) {
 			return config.ResolveTyped[T](loader, prefix)
 		}, fx.ResultTags(tag))),

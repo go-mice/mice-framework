@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/gin-gonic/gin v1.10.0
-	github.com/go-mice/mice-framework/core v0.1.0-alpha.4
+	github.com/go-mice/mice-framework/core v0.1.0-alpha.5
 )
 
 require (

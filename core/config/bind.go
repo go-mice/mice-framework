@@ -66,7 +66,7 @@ func (l *Loader) Bind(prefix string, target any, defaults ...map[string]any) err
 		return fmt.Errorf("config: decode prefix %q: %w", prefix, err)
 	}
 	if err := l.validate.Struct(target); err != nil {
-		return formatValidationError(prefix, err)
+		return formatValidationError(prefix, reflect.TypeOf(target), err)
 	}
 	return nil
 }
@@ -75,9 +75,7 @@ func (l *Loader) Bind(prefix string, target any, defaults ...map[string]any) err
 // Subsequent typed bindings resolve matching sections from this canonical value.
 func BindRootTyped[T any](loader *Loader, defaults ...map[string]any) (*T, error) {
 	var cfg T
-	if err := loader.Bind("", &cfg, defaults...); err != nil {
-		return nil, err
-	}
+	err := loader.Bind("", &cfg, defaults...)
 	loader.mu.Lock()
 	if loader.root != nil {
 		loader.mu.Unlock()
@@ -85,7 +83,7 @@ func BindRootTyped[T any](loader *Loader, defaults ...map[string]any) (*T, error
 	}
 	loader.root = &cfg
 	loader.mu.Unlock()
-	return &cfg, nil
+	return &cfg, err
 }
 
 // RootTyped returns the already-bound application configuration tree.
@@ -106,7 +104,7 @@ func BindTyped[T any](loader *Loader, prefix string, defaults ...map[string]any)
 	}
 	if loader.hasRoot() {
 		var zero T
-		return zero, fmt.Errorf("config: root does not contain section %q", prefix)
+		return zero, missingSectionError(prefix)
 	}
 	var cfg T
 	if err := loader.Bind(prefix, &cfg, defaults...); err != nil {
@@ -122,7 +120,7 @@ func ResolveTyped[T any](loader *Loader, prefix string, defaults ...map[string]a
 		return cfg, err
 	}
 	if loader.hasRoot() {
-		return nil, fmt.Errorf("config: root does not contain section %q", prefix)
+		return nil, missingSectionError(prefix)
 	}
 	var cfg T
 	if err := loader.Bind(prefix, &cfg, defaults...); err != nil {
@@ -135,6 +133,23 @@ func (l *Loader) hasRoot() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.root != nil
+}
+
+func (l *Loader) ValidateRequiredSections(sections []RequiredSection) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var errs []error
+	for _, section := range sections {
+		_, found, err := findRootSection(l.root, section.Prefix)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if !found {
+			errs = append(errs, missingSectionError(section.Prefix, section.Type))
+		}
+	}
+	return combineErrors(errs...)
 }
 
 type defaultPropertiesProvider interface {
@@ -291,19 +306,201 @@ func splitConfigPath(prefix string) []string {
 	return strings.Split(prefix, ".")
 }
 
-func formatValidationError(prefix string, err error) error {
+func formatValidationError(prefix string, target reflect.Type, err error) error {
 	var validationErrs validator.ValidationErrors
 	if !errors.As(err, &validationErrs) {
-		return fmt.Errorf("config: validation failed for prefix %q: %w", prefix, err)
+		return fmt.Errorf("config: validation failed: %w", err)
 	}
-	msgs := make([]string, 0, len(validationErrs))
+	problems := make([]string, 0, len(validationErrs))
 	for _, fe := range validationErrs {
-		fieldPath := fe.Namespace()
-		if fe.Param() != "" {
-			msgs = append(msgs, fmt.Sprintf("%s failed %q (%s)", fieldPath, fe.Tag(), fe.Param()))
+		path := validationPropertyPath(prefix, target, fe.StructNamespace())
+		problems = append(problems, describeValidationFailure(path, fe))
+	}
+	return &Error{Problems: problems}
+}
+
+func validationPropertyPath(prefix string, target reflect.Type, namespace string) string {
+	parts := strings.Split(namespace, ".")
+	if len(parts) > 0 {
+		parts = parts[1:]
+	}
+	path := strings.Trim(strings.TrimSpace(prefix), ".")
+	for _, part := range parts {
+		name := part
+		index := ""
+		if bracket := strings.IndexByte(name, '['); bracket >= 0 {
+			index = name[bracket:]
+			name = name[:bracket]
+		}
+		if target != nil {
+			for target.Kind() == reflect.Pointer || target.Kind() == reflect.Slice || target.Kind() == reflect.Array {
+				target = target.Elem()
+			}
+		}
+		if target != nil && target.Kind() == reflect.Struct {
+			if field, ok := target.FieldByName(name); ok {
+				fieldName, squash := parseMapstructureTag(field, field.Tag.Get("mapstructure"))
+				if fieldName == "-" {
+					continue
+				}
+				name = fieldName
+				if !squash {
+					path = joinPropertyPath(path, name)
+				}
+				target = field.Type
+			} else {
+				name = snakeCase(name)
+				path = joinPropertyPath(path, name)
+				target = nil
+			}
 		} else {
-			msgs = append(msgs, fmt.Sprintf("%s failed %q", fieldPath, fe.Tag()))
+			path = joinPropertyPath(path, snakeCase(name))
+		}
+		if index != "" {
+			path += index
 		}
 	}
-	return fmt.Errorf("config: validation failed for prefix %q: %s", prefix, strings.Join(msgs, "; "))
+	return path
+}
+
+func joinPropertyPath(prefix, name string) string {
+	if prefix == "" || name == "" {
+		return prefix + name
+	}
+	return prefix + "." + name
+}
+
+func snakeCase(value string) string {
+	var out strings.Builder
+	runes := []rune(value)
+	for i, r := range runes {
+		if r >= 'A' && r <= 'Z' {
+			previousLower := i > 0 && ((runes[i-1] >= 'a' && runes[i-1] <= 'z') || (runes[i-1] >= '0' && runes[i-1] <= '9'))
+			nextLower := i+1 < len(runes) && runes[i+1] >= 'a' && runes[i+1] <= 'z'
+			if i > 0 && (previousLower || nextLower) {
+				out.WriteByte('_')
+			}
+			r += 'a' - 'A'
+		}
+		out.WriteRune(r)
+	}
+	return out.String()
+}
+
+func describeValidationFailure(path string, fe validator.FieldError) string {
+	path = describedPath(path, fe.Type())
+	switch fe.Tag() {
+	case "required":
+		return path + " is required" + expectedObjectFields(fe.Type())
+	case "oneof":
+		return path + " must be one of: " + strings.Join(strings.Fields(fe.Param()), ", ")
+	case "gte", "min":
+		return path + " must be at least " + fe.Param()
+	case "lte", "max":
+		return path + " must be at most " + fe.Param()
+	case "gt":
+		return path + " must be greater than " + fe.Param()
+	case "lt":
+		return path + " must be less than " + fe.Param()
+	case "len":
+		return path + " must have length " + fe.Param()
+	default:
+		return path + " is invalid (validation: " + fe.Tag() + ")"
+	}
+}
+
+func describedPath(path string, typ reflect.Type) string {
+	if typ == nil {
+		return path
+	}
+	return path + " (" + configTypeName(typ) + ")"
+}
+
+func configTypeName(typ reflect.Type) string {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ.PkgPath() == "time" && typ.Name() == "Duration" {
+		return "duration"
+	}
+	switch typ.Kind() {
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "integer"
+	case reflect.Float32, reflect.Float64:
+		return "number"
+	case reflect.Struct, reflect.Map:
+		return "object"
+	case reflect.Slice, reflect.Array:
+		return "list[" + configTypeName(typ.Elem()) + "]"
+	default:
+		return typ.String()
+	}
+}
+
+func expectedObjectFields(typ reflect.Type) string {
+	for typ != nil && typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ == nil || typ.Kind() != reflect.Struct {
+		return ""
+	}
+	fields := expectedFields(typ)
+	if len(fields) == 0 {
+		return ""
+	}
+	return "\n    expected fields:\n" + formatExpectedFields(fields, 6)
+}
+
+type expectedField struct {
+	name     string
+	typ      string
+	children []expectedField
+}
+
+func expectedFields(typ reflect.Type) []expectedField {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ.Kind() != reflect.Struct {
+		return nil
+	}
+	var fields []expectedField
+	for i := 0; i < typ.NumField(); i++ {
+		field := typ.Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		name, squash := parseMapstructureTag(field, field.Tag.Get("mapstructure"))
+		if name == "-" {
+			continue
+		}
+		if strings.Contains(field.Tag.Get("validate"), "required") {
+			fields = append(fields, expectedField{
+				name:     name,
+				typ:      configTypeName(field.Type),
+				children: expectedFields(field.Type),
+			})
+		} else if squash {
+			fields = append(fields, expectedFields(field.Type)...)
+		}
+	}
+	return fields
+}
+
+func formatExpectedFields(fields []expectedField, indent int) string {
+	lines := make([]string, 0, len(fields))
+	prefix := strings.Repeat(" ", indent)
+	for _, field := range fields {
+		lines = append(lines, prefix+"- "+field.name+" ("+field.typ+", required)")
+		if len(field.children) > 0 {
+			lines = append(lines, prefix+"  expected fields:")
+			lines = append(lines, formatExpectedFields(field.children, indent+4))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
